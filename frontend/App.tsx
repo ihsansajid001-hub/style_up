@@ -1,0 +1,200 @@
+import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { AuthProvider, useAuth } from './lib/auth-context';
+import { AdminAuthProvider, useAdminAuth } from './lib/admin-auth-context';
+import { CartProvider } from './lib/cart-context';
+import { WishlistProvider } from './lib/wishlist-context';
+import { ReviewsProvider } from './lib/reviews-context';
+import { Navbar } from './components/Navbar';
+import { SupplierNavbar } from './components/SupplierNavbar';
+import { AdminNavbar } from './components/AdminNavbar';
+import { Footer } from './components/Footer';
+import { HomePage } from './components/HomePage';
+import { FashionPage } from './components/FashionPage';
+import { DecorationsPage } from './components/DecorationsPage';
+import { ShopPage } from './components/ShopPage';
+import { AboutPage } from './components/AboutPage';
+import { ContactPage } from './components/ContactPage';
+import { LoginPage } from './components/LoginPage';
+import { RegisterPage } from './components/RegisterPage';
+import { AdminLoginPage } from './components/AdminLoginPage';
+import { AdminDashboard } from './components/AdminDashboard';
+import { SupplierDashboard } from './components/SupplierDashboard';
+import { UserProfilePage } from './components/UserProfilePage';
+import { OrderHistoryPage } from './components/OrderHistoryPage';
+import { OrderTrackingPage } from './components/OrderTrackingPage';
+import { WishlistPage } from './components/WishlistPage';
+import { ShoppingCartPage } from './components/ShoppingCartPage';
+import { CheckoutPage } from './components/CheckoutPage';
+import { ProductDetailPage } from './components/ProductDetailPage';
+import { ProductDetailModal } from './components/ProductDetailModal';
+import { Toaster } from './components/ui/sonner';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Product } from './lib/mock-data';
+import { toast } from 'sonner';
+
+function AppContent() {
+  const { user } = useAuth();
+  const { admin } = useAdminAuth();
+  const navigate = useNavigate();
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  const isSupplier = user?.accountType === 'supplier';
+  const isAdmin = !!admin;
+
+  // Admin shortcut: Ctrl+Shift+A
+  useEffect(() => {
+    const handleKeyPress = (e: KeyboardEvent) => {
+      if (e.shiftKey && e.ctrlKey && e.key === 'A') {
+        e.preventDefault();
+        navigate('/admin-login');
+        toast.info('Opening Admin Portal...');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [navigate]);
+
+  // Scroll to top on route change
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, []);
+
+  const handleNavigate = (page: string) => {
+    // Handle both old page names and new routes
+    const routeMap: { [key: string]: string } = {
+      'home': '/',
+      'new-arrival': '/new-arrival',
+      'shop': '/shop',
+      'shop-decorations': '/shop/decorations',
+      'shop-furniture': '/shop/furniture',
+      'shop-fashion': '/shop/fashion',
+      'shop-accessories': '/shop/accessories',
+      'shop-paintings': '/shop/paintings',
+      'fashion': '/fashion',
+      'decorations': '/decorations',
+      'about': '/about',
+      'contact': '/contact',
+      'login': '/login',
+      'register': '/register',
+      'admin-login': '/admin-login',
+      'admin-dashboard': '/admin-dashboard',
+      'supplier-dashboard': '/supplier-dashboard',
+      'profile': '/profile',
+      'user-profile': '/profile',
+      'order-history': '/order-history',
+      'order-tracking': '/order-tracking',
+      'wishlist': '/wishlist',
+      'cart': '/cart',
+      'checkout': '/checkout',
+      'product-detail': '/product-detail'
+    };
+    
+    const route = routeMap[page] || `/${page}`;
+    navigate(route);
+  };
+
+  const handleProductSelect = (product: Product) => {
+    setSelectedProduct(product);
+    navigate('/product-detail');
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {isAdmin ? (
+        <>
+          <AdminDashboard onNavigate={handleNavigate} />
+          <Toaster richColors position="top-right" />
+        </>
+      ) : (
+        <>
+          <Routes>
+            <Route path="/login" element={null} />
+            <Route path="/register" element={null} />
+            <Route path="/admin-login" element={null} />
+            <Route path="*" element={
+              isSupplier ? (
+                <SupplierNavbar currentPage="" onNavigate={handleNavigate} />
+              ) : (
+                <Navbar currentPage="" onNavigate={handleNavigate} />
+              )
+            } />
+          </Routes>
+          
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<HomePage onNavigate={handleNavigate} onProductSelect={handleProductSelect} />} />
+              <Route path="/new-arrival" element={<FashionPage onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/shop" element={<ShopPage onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/shop/decorations" element={<ShopPage initialCategory="decorations" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/shop/furniture" element={<ShopPage initialCategory="furniture" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/shop/fashion" element={<ShopPage initialCategory="fashion" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/shop/accessories" element={<ShopPage initialCategory="accessories" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/shop/paintings" element={<ShopPage initialCategory="paintings" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/fashion" element={<FashionPage onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/decorations" element={<DecorationsPage onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/login" element={<LoginPage onNavigate={handleNavigate} />} />
+              <Route path="/register" element={<RegisterPage onNavigate={handleNavigate} />} />
+              <Route path="/admin-login" element={<AdminLoginPage onNavigate={handleNavigate} />} />
+              <Route path="/admin-dashboard" element={isAdmin ? <AdminDashboard onNavigate={handleNavigate} /> : <Navigate to="/admin-login" />} />
+              <Route path="/supplier-dashboard" element={isSupplier ? <SupplierDashboard onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
+              <Route path="/profile" element={user ? <UserProfilePage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
+              <Route path="/order-history" element={user ? <OrderHistoryPage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
+              <Route path="/order-tracking/:orderId?" element={user ? <OrderTrackingWrapper onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
+              <Route path="/wishlist" element={<WishlistPage onNavigate={handleNavigate} />} />
+              <Route path="/cart" element={<ShoppingCartPage onNavigate={handleNavigate} />} />
+              <Route path="/checkout" element={user ? <CheckoutPage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
+              <Route path="/product-detail" element={
+                selectedProduct ? (
+                  <ProductDetailPage 
+                    product={selectedProduct} 
+                    onNavigate={handleNavigate}
+                    onBack={() => navigate('/shop')}
+                  />
+                ) : (
+                  <Navigate to="/shop" />
+                )
+              } />
+            </Routes>
+          </main>
+
+          <Routes>
+            <Route path="/login" element={null} />
+            <Route path="/register" element={null} />
+            <Route path="/admin-login" element={null} />
+            <Route path="*" element={
+              !isSupplier && <Footer onNavigate={handleNavigate} />
+            } />
+          </Routes>
+          <Toaster richColors position="top-right" />
+        </>
+      )}
+    </div>
+  );
+}
+
+function OrderTrackingWrapper({ onNavigate }: { onNavigate: (page: string) => void }) {
+  const { orderId } = useParams();
+  return <OrderTrackingPage onNavigate={onNavigate} orderId={orderId} />;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AdminAuthProvider>
+          <CartProvider>
+            <WishlistProvider>
+              <ReviewsProvider>
+                <AppContent />
+              </ReviewsProvider>
+            </WishlistProvider>
+          </CartProvider>
+        </AdminAuthProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

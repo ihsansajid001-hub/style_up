@@ -1,0 +1,67 @@
+================================================================================
+                    STYLE UP - RESTART AND RUN GUIDE
+================================================================================
+
+⚠️  IMPORTANT: Node.js is installed but NOT recognized yet!
+
+You MUST restart your terminal or computer first!
+
+================================================================================
+                            QUICK STEPS
+================================================================================
+
+1. RESTART YOUR TERMINAL
+   - Close this PowerShell/Command Prompt window
+   - Open a NEW PowerShell/Command Prompt window
+   
+   OR
+   
+   - Restart your computer (recommended)
+
+2. NAVIGATE TO PROJECT
+   cd C:\Users\user\Desktop\stup\stup\frontend
+
+3. VERIFY NODE.JS
+   node --version
+   npm --version
+   
+   (You should see version numbers, not "not recognized")
+
+4. INSTALL DEPENDENCIES
+   npm install
+   
+   (Wait 2-5 minutes)
+
+5. RUN THE PROJECT
+   npm run dev
+   
+   (App opens at http://localhost:5173)
+
+================================================================================
+                         ALTERNATIVE: USE BATCH FILE
+================================================================================
+
+After restarting, you can simply double-click:
+
+   INSTALL_AND_RUN.bat
+
+This will automatically:
+- Check Node.js installation
+- Navigate to frontend folder
+- Install dependencies
+- Run the development server
+
+================================================================================
+                              TROUBLESHOOTING
+================================================================================
+
+If "node is not recognized" after restart:
+1. Reinstall Node.js from https://nodejs.org/
+2. Make sure "Add to PATH" is checked during installation
+3. Restart computer again
+
+================================================================================
+
+Read RUN_PROJECT.md for detailed instructions!
+
+================================================================================
