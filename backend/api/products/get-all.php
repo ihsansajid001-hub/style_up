@@ -1,0 +1,88 @@
+<?php
+require_once __DIR__ . '/../../config/cors.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/Response.class.php';
+
+try {
+    $database = new Database();
+    $db = $database->getConnection();
+    
+    // Get query parameters
+    $category_id = isset($_GET['category_id']) ? intval($_GET['category_id']) : null;
+    $supplier_id = isset($_GET['supplier_id']) ? intval($_GET['supplier_id']) : null;
+    $status = isset($_GET['status']) ? $_GET['status'] : 'ACTIVE';
+    $approval_status = isset($_GET['approval_status']) ? $_GET['approval_status'] : 'APPROVED';
+    $search = isset($_GET['search']) ? $_GET['search'] : '';
+    $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 50;
+    $offset = isset($_GET['offset']) ? intval($_GET['offset']) : 0;
+    
+    // Build query
+    $sql = "SELECT 
+                p.*,
+                c.category_name,
+                s.business_name as supplier_name,
+                (SELECT image_url FROM product_images WHERE product_id = p.product_id AND is_primary = 1 LIMIT 1) as main_image,
+                (SELECT AVG(rating) FROM product_review WHERE product_id = p.product_id) as avg_rating,
+                (SELECT COUNT(*) FROM product_review WHERE product_id = p.product_id) as review_count
+            FROM products p
+            LEFT JOIN category c ON p.category_id = c.category_id
+            LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
+            WHERE 1=1";
+    
+    $params = [];
+    
+    if ($category_id) {
+        $sql .= " AND p.category_id = :category_id";
+        $params[':category_id'] = $category_id;
+    }
+    
+    if ($supplier_id) {
+        $sql .= " AND p.supplier_id = :supplier_id";
+        $params[':supplier_id'] = $supplier_id;
+    }
+    
+    if ($status) {
+        $sql .= " AND p.status = :status";
+        $params[':status'] = $status;
+    }
+    
+    if ($approval_status) {
+        $sql .= " AND p.approval_status = :approval_status";
+        $params[':approval_status'] = $approval_status;
+    }
+    
+    if ($search) {
+        $sql .= " AND (p.product_name LIKE :search OR p.description LIKE :search)";
+        $params[':search'] = "%$search%";
+    }
+    
+    $sql .= " ORDER BY p.created_at DESC LIMIT :limit OFFSET :offset";
+    
+    $stmt = $db->prepare($sql);
+    
+    foreach ($params as $key => $value) {
+        $stmt->bindValue($key, $value);
+    }
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    
+    $stmt->execute();
+    $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    // Get images for each product
+    foreach ($products as &$product) {
+        $imgSql = "SELECT image_url FROM product_images WHERE product_id = :product_id ORDER BY is_primary DESC, display_order ASC";
+        $imgStmt = $db->prepare($imgSql);
+        $imgStmt->bindParam(':product_id', $product['product_id']);
+        $imgStmt->execute();
+        $product['images'] = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
+        $product['avg_rating'] = $product['avg_rating'] ? round(floatval($product['avg_rating']), 2) : 0;
+        $product['review_count'] = intval($product['review_count'] ?? 0);
+    }
+    
+    Response::success($products, 'Products retrieved successfully');
+    
+} catch (Exception $e) {
+    Response::error('Failed to retrieve products: ' . $e->getMessage(), 500);
+}
+?>

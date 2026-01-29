@@ -1,145 +1,279 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../config/constants.php';
 
 class Auth {
     private $db;
+    private $secretKey = 'styleup_secret_key_2024_change_in_production';
     
     public function __construct() {
         $database = new Database();
         $this->db = $database->getConnection();
     }
     
+    /**
+     * Register a new user (Customer or Supplier)
+     */
     public function register($data) {
         try {
-            // Check if email already exists
-            $checkSql = "SELECT id FROM users WHERE email = :email";
-            $checkStmt = $this->db->prepare($checkSql);
-            $checkStmt->bindParam(':email', $data['email']);
-            $checkStmt->execute();
+            // Check if email exists
+            $stmt = $this->db->prepare("SELECT user_id FROM users WHERE email = :email");
+            $stmt->bindParam(':email', $data['email']);
+            $stmt->execute();
             
-            if ($checkStmt->rowCount() > 0) {
+            if ($stmt->fetch()) {
                 return ['success' => false, 'message' => 'Email already registered'];
             }
             
-            $sql = "INSERT INTO users (email, password, first_name, last_name, role, status) 
-                    VALUES (:email, :password, :first_name, :last_name, :role, 'ACTIVE')";
+            // Determine role
+            $role = isset($data['role']) ? strtoupper($data['role']) : 'CUSTOMER';
+            if (!in_array($role, ['CUSTOMER', 'SUPPLIER'])) {
+                $role = 'CUSTOMER';
+            }
+            
+            // Start transaction
+            $this->db->beginTransaction();
+            
+            // Insert into users table
+            $sql = "INSERT INTO users (email, password, role, status, created_at) 
+                    VALUES (:email, :password, :role, 'ACTIVE', NOW())";
             
             $stmt = $this->db->prepare($sql);
             $hashedPassword = password_hash($data['password'], PASSWORD_DEFAULT);
-            $role = isset($data['role']) ? $data['role'] : 'USER';
             
             $stmt->bindParam(':email', $data['email']);
             $stmt->bindParam(':password', $hashedPassword);
-            $stmt->bindParam(':first_name', $data['first_name']);
-            $stmt->bindParam(':last_name', $data['last_name']);
             $stmt->bindParam(':role', $role);
+            $stmt->execute();
             
-            if ($stmt->execute()) {
-                $userId = $this->db->lastInsertId();
-                return [
-                    'success' => true,
-                    'message' => 'Registration successful',
-                    'user_id' => $userId
-                ];
+            $user_id = $this->db->lastInsertId();
+            
+            // Insert into customer or supplier table
+            if ($role === 'CUSTOMER') {
+                $full_name = ($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '');
+                $sql = "INSERT INTO customer (full_name, email, phone, user_id) 
+                        VALUES (:full_name, :email, :phone, :user_id)";
+                
+                $stmt = $this->db->prepare($sql);
+                $stmt->bindParam(':full_name', $full_name);
+                $stmt->bindParam(':email', $data['email']);
+                $stmt->bindParam(':phone', $data['phone'] ?? null);
+                $stmt->bindParam(':user_id', $user_id);
+                $stmt->execute();
+                
+                $customer_id = $this->db->lastInsertId();
+                
+                // Create cart for customer
+                $stmt = $this->db->prepare("INSERT INTO cart (customer_id) VALUES (:customer_id)");
+                $stmt->bindParam(':customer_id', $customer_id);
+                $stmt->execute();
+                
+            } else if ($role === 'SUPPLIER') {
+                $business_name = $data['business_name'] ?? ($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '');
+                $sql = "INSERT INTO supplier (business_name, contact, user_id, approval_status) 
+                        VALUES (:business_name, :contact, :user_id, 'PENDING')";
+                
+                $stmt = $this->db->prepare($sql);
+                $stmt->bindParam(':business_name', $business_name);
+                $stmt->bindParam(':contact', $data['phone'] ?? null);
+                $stmt->bindParam(':user_id', $user_id);
+                $stmt->execute();
             }
             
-            return ['success' => false, 'message' => 'Registration failed'];
+            $this->db->commit();
+            
+            return ['success' => true, 'user_id' => $user_id];
+            
         } catch (Exception $e) {
+            $this->db->rollBack();
             error_log("Registration error: " . $e->getMessage());
             return ['success' => false, 'message' => 'Registration failed'];
         }
     }
     
+    /**
+     * Login user (Customer or Supplier)
+     */
     public function login($email, $password) {
         try {
-            $sql = "SELECT * FROM users WHERE email = :email AND status = 'ACTIVE'";
+            // Get user from users table
+            $sql = "SELECT u.*, 
+                           c.customer_id, c.full_name as customer_name,
+                           s.supplier_id, s.business_name, s.approval_status
+                    FROM users u
+                    LEFT JOIN customer c ON u.user_id = c.user_id
+                    LEFT JOIN supplier s ON u.user_id = s.user_id
+                    WHERE u.email = :email AND u.status = 'ACTIVE'";
+            
             $stmt = $this->db->prepare($sql);
             $stmt->bindParam(':email', $email);
             $stmt->execute();
             
-            $user = $stmt->fetch();
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
             
-            if ($user && password_verify($password, $user['password'])) {
-                // Update last login
-                $updateSql = "UPDATE users SET last_login = NOW() WHERE id = :id";
-                $updateStmt = $this->db->prepare($updateSql);
-                $updateStmt->bindParam(':id', $user['id']);
-                $updateStmt->execute();
-                
-                unset($user['password']);
-                return [
-                    'success' => true,
-                    'user' => $user,
-                    'token' => $this->generateToken($user['id'])
-                ];
+            if (!$user || !password_verify($password, $user['password'])) {
+                return ['success' => false, 'message' => 'Invalid credentials'];
             }
             
-            return ['success' => false, 'message' => 'Invalid credentials'];
+            // Check supplier approval status
+            if ($user['role'] === 'SUPPLIER' && $user['approval_status'] !== 'APPROVED') {
+                return ['success' => false, 'message' => 'Supplier account pending approval'];
+            }
+            
+            // Update first_login if null
+            if (!$user['first_login']) {
+                $stmt = $this->db->prepare("UPDATE users SET first_login = NOW() WHERE user_id = :user_id");
+                $stmt->bindParam(':user_id', $user['user_id']);
+                $stmt->execute();
+            }
+            
+            // Remove password from response
+            unset($user['password']);
+            
+            // Generate token
+            $token = $this->generateToken($user['user_id']);
+            
+            return [
+                'success' => true,
+                'user' => $user,
+                'token' => $token
+            ];
+            
         } catch (Exception $e) {
             error_log("Login error: " . $e->getMessage());
             return ['success' => false, 'message' => 'Login failed'];
         }
     }
     
-    public function generateToken($userId) {
-        $payload = [
-            'user_id' => $userId,
-            'issued_at' => time(),
-            'expires_at' => time() + JWT_EXPIRY
-        ];
-        
-        $header = base64_encode(json_encode(['typ' => 'JWT', 'alg' => 'HS256']));
-        $payload = base64_encode(json_encode($payload));
-        $signature = hash_hmac('sha256', "$header.$payload", JWT_SECRET_KEY, true);
-        $signature = base64_encode($signature);
-        
-        return "$header.$payload.$signature";
+    /**
+     * Admin login (separate from regular users)
+     */
+    public function adminLogin($email, $password) {
+        try {
+            $sql = "SELECT * FROM admin WHERE email = :email";
+            $stmt = $this->db->prepare($sql);
+            $stmt->bindParam(':email', $email);
+            $stmt->execute();
+            
+            $admin = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$admin || !password_verify($password, $admin['password'])) {
+                return ['success' => false, 'message' => 'Invalid admin credentials'];
+            }
+            
+            // Update last login
+            $stmt = $this->db->prepare("UPDATE admin SET last_login = NOW() WHERE admin_id = :admin_id");
+            $stmt->bindParam(':admin_id', $admin['admin_id']);
+            $stmt->execute();
+            
+            unset($admin['password']);
+            
+            $token = $this->generateAdminToken($admin['admin_id']);
+            
+            return [
+                'success' => true,
+                'admin' => $admin,
+                'token' => $token
+            ];
+            
+        } catch (Exception $e) {
+            error_log("Admin login error: " . $e->getMessage());
+            return ['success' => false, 'message' => 'Admin login failed'];
+        }
     }
     
+    /**
+     * Generate JWT-like token for users
+     */
+    public function generateToken($user_id) {
+        $payload = [
+            'user_id' => $user_id,
+            'type' => 'user',
+            'issued_at' => time(),
+            'expires_at' => time() + (60 * 60 * 24 * 7) // 7 days
+        ];
+        
+        $encoded = base64_encode(json_encode($payload));
+        $signature = hash_hmac('sha256', $encoded, $this->secretKey);
+        
+        return $encoded . '.' . $signature;
+    }
+    
+    /**
+     * Generate JWT-like token for admins
+     */
+    public function generateAdminToken($admin_id) {
+        $payload = [
+            'admin_id' => $admin_id,
+            'type' => 'admin',
+            'issued_at' => time(),
+            'expires_at' => time() + (60 * 60 * 24) // 24 hours
+        ];
+        
+        $encoded = base64_encode(json_encode($payload));
+        $signature = hash_hmac('sha256', $encoded, $this->secretKey);
+        
+        return $encoded . '.' . $signature;
+    }
+    
+    /**
+     * Verify token
+     */
     public function verifyToken($token) {
         try {
             $parts = explode('.', $token);
-            if (count($parts) !== 3) {
+            if (count($parts) !== 2) {
                 return false;
             }
             
-            list($header, $payload, $signature) = $parts;
+            list($encoded, $signature) = $parts;
             
-            $validSignature = base64_encode(
-                hash_hmac('sha256', "$header.$payload", JWT_SECRET_KEY, true)
-            );
-            
-            if ($signature !== $validSignature) {
+            // Verify signature
+            $expectedSignature = hash_hmac('sha256', $encoded, $this->secretKey);
+            if ($signature !== $expectedSignature) {
                 return false;
             }
             
-            $payloadData = json_decode(base64_decode($payload), true);
+            $payload = json_decode(base64_decode($encoded), true);
             
-            if ($payloadData['expires_at'] < time()) {
+            // Check expiration
+            if ($payload['expires_at'] < time()) {
                 return false;
             }
             
-            return $payloadData['user_id'];
+            return $payload;
+            
         } catch (Exception $e) {
-            error_log("Token verification error: " . $e->getMessage());
             return false;
         }
     }
     
-    public function getUserById($userId) {
+    /**
+     * Get user by ID
+     */
+    public function getUserById($user_id) {
         try {
-            $sql = "SELECT id, email, first_name, last_name, role, status, avatar, 
-                    phone, address, city, state, zip_code, country, created_at 
-                    FROM users WHERE id = :id";
+            $sql = "SELECT u.*, 
+                           c.customer_id, c.full_name as customer_name, c.phone, c.dob_date,
+                           s.supplier_id, s.business_name, s.approval_status, s.total_products, s.total_earnings
+                    FROM users u
+                    LEFT JOIN customer c ON u.user_id = c.user_id
+                    LEFT JOIN supplier s ON u.user_id = s.user_id
+                    WHERE u.user_id = :user_id";
+            
             $stmt = $this->db->prepare($sql);
-            $stmt->bindParam(':id', $userId);
+            $stmt->bindParam(':user_id', $user_id);
             $stmt->execute();
             
-            return $stmt->fetch();
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if ($user) {
+                unset($user['password']);
+            }
+            
+            return $user;
+            
         } catch (Exception $e) {
-            error_log("Get user error: " . $e->getMessage());
-            return false;
+            return null;
         }
     }
 }

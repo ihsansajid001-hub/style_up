@@ -68,5 +68,18 @@ class Validator {
     public function hasErrors() {
         return !empty($this->errors);
     }
+    
+    // Static helper methods
+    public static function validateEmail($email) {
+        return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
+    }
+    
+    public static function validatePassword($password) {
+        return strlen($password) >= 8;
+    }
+    
+    public static function sanitizeString($string) {
+        return htmlspecialchars(strip_tags(trim($string)), ENT_QUOTES, 'UTF-8');
+    }
 }
 ?>
