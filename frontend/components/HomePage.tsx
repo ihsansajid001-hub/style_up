@@ -40,12 +40,11 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
               {/* First Line: "YOUR" and "STYLE" */}
               <div className="flex items-center justify-center gap-1 xs:gap-2 sm:gap-3 md:gap-4 mb-0 sm:mb-1 md:mb-2">
                 <motion.h1
-                  style={{ x: leftTextX }}
+                  style={{ x: leftTextX, fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, delay: 0.1 }}
                   className="text-3xl xs:text-4xl sm:text-5xl md:text-7xl lg:text-8xl xl:text-9xl text-foreground tracking-tight"
-                  style={{ fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                 >
                   YOUR
                 </motion.h1>
@@ -83,12 +82,11 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                 </motion.div>
                 
                 <motion.h1
-                  style={{ x: rightTextX }}
+                  style={{ x: rightTextX, fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, delay: 0.1 }}
                   className="text-3xl xs:text-4xl sm:text-5xl md:text-7xl lg:text-8xl xl:text-9xl text-foreground tracking-tight"
-                  style={{ fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                 >
                   STYLE
                 </motion.h1>
@@ -97,23 +95,21 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
               {/* Second Line: "STARTS" and "HERE" */}
               <div className="flex items-center justify-center gap-1 xs:gap-2 sm:gap-3 md:gap-4">
                 <motion.h1
-                  style={{ x: leftTextX }}
+                  style={{ x: leftTextX, fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, delay: 0.2 }}
                   className="text-3xl xs:text-4xl sm:text-5xl md:text-7xl lg:text-8xl xl:text-9xl text-foreground tracking-tight"
-                  style={{ fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                 >
                   STARTS
                 </motion.h1>
                 
                 <motion.h1
-                  style={{ x: rightTextX }}
+                  style={{ x: rightTextX, fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, delay: 0.2 }}
                   className="text-3xl xs:text-4xl sm:text-5xl md:text-7xl lg:text-8xl xl:text-9xl text-foreground tracking-tight"
-                  style={{ fontFamily: 'Impact, "Arial Black", sans-serif', fontWeight: 900 }}
                 >
                   HERE
                 </motion.h1>

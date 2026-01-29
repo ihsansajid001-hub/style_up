@@ -47,7 +47,7 @@ function AppContent() {
     const handleKeyPress = (e: KeyboardEvent) => {
       if (e.shiftKey && e.ctrlKey && e.key === 'A') {
         e.preventDefault();
-        navigate('/admin-login');
+        navigate('/admin');
         toast.info('Opening Admin Portal...');
       }
     };
@@ -78,7 +78,8 @@ function AppContent() {
       'contact': '/contact',
       'login': '/login',
       'register': '/register',
-      'admin-login': '/admin-login',
+      'admin-login': '/admin',
+      'admin': '/admin',
       'admin-dashboard': '/admin-dashboard',
       'supplier-dashboard': '/supplier-dashboard',
       'profile': '/profile',
@@ -112,7 +113,7 @@ function AppContent() {
           <Routes>
             <Route path="/login" element={null} />
             <Route path="/register" element={null} />
-            <Route path="/admin-login" element={null} />
+            <Route path="/admin" element={null} />
             <Route path="*" element={
               isSupplier ? (
                 <SupplierNavbar currentPage="" onNavigate={handleNavigate} />
@@ -138,8 +139,8 @@ function AppContent() {
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/login" element={<LoginPage onNavigate={handleNavigate} />} />
               <Route path="/register" element={<RegisterPage onNavigate={handleNavigate} />} />
-              <Route path="/admin-login" element={<AdminLoginPage onNavigate={handleNavigate} />} />
-              <Route path="/admin-dashboard" element={isAdmin ? <AdminDashboard onNavigate={handleNavigate} /> : <Navigate to="/admin-login" />} />
+              <Route path="/admin" element={<AdminLoginPage onNavigate={handleNavigate} />} />
+              <Route path="/admin-dashboard" element={isAdmin ? <AdminDashboard onNavigate={handleNavigate} /> : <Navigate to="/admin" />} />
               <Route path="/supplier-dashboard" element={isSupplier ? <SupplierDashboard onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
               <Route path="/profile" element={user ? <UserProfilePage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
               <Route path="/order-history" element={user ? <OrderHistoryPage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
@@ -164,7 +165,7 @@ function AppContent() {
           <Routes>
             <Route path="/login" element={null} />
             <Route path="/register" element={null} />
-            <Route path="/admin-login" element={null} />
+            <Route path="/admin" element={null} />
             <Route path="*" element={
               !isSupplier && <Footer onNavigate={handleNavigate} />
             } />
