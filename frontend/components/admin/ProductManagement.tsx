@@ -4,7 +4,23 @@ import { Search, Filter, Edit, Trash2, Eye, Plus, X, Upload, Package, AlertCircl
 import { toast } from 'sonner';
 import { AddProductModal } from '../AddProductModal';
 import { addToTrash } from '../../lib/trash-manager';
-import { getProducts, addProduct, updateProduct, deleteProduct, Product } from '../../lib/data-store';
+import { getAllProducts, createProduct, updateProduct, deleteProduct } from '../../lib/admin-api-service';
+
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  stock: number;
+  description?: string;
+  status: string;
+  approvalStatus?: string;
+  sales: number;
+  category: string;
+  supplier?: string;
+  image?: string;
+  color?: string;
+  size?: string;
+}
 
 export function ProductManagement() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -14,16 +30,27 @@ export function ProductManagement() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [viewingProduct, setViewingProduct] = useState<Product | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Load products from backend API
+  const loadProducts = async () => {
+    setLoading(true);
+    try {
+      const data = await getAllProducts();
+      setProducts(data);
+      console.log('✅ Products loaded from database:', data.length, 'products');
+    } catch (error: any) {
+      console.error('❌ Error loading products:', error);
+      toast.error(error.message || 'Failed to load products from database');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Load products on mount
   useEffect(() => {
     loadProducts();
   }, []);
-
-  const loadProducts = () => {
-    const allProducts = getProducts();
-    setProducts(allProducts);
-  };
 
   const categories = ['all', 'Paintings', 'Decorations', 'Furniture', 'Fashion', 'Accessories'];
 
@@ -35,50 +62,66 @@ export function ProductManagement() {
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
-  const handleAddProduct = (product: any) => {
-    addProduct(product);
-    setProducts(prev => [...prev, { ...product, id: Date.now().toString(), sales: 0 }]);
-    toast.success('Product added successfully!');
-  };
-
-  const handleEditProduct = (product: any) => {
-    updateProduct(product.id, product);
-    loadProducts(); // Reload from data store
-    toast.success('Product updated successfully!');
-    setEditingProduct(null);
-  };
-
-  const handleDeleteProduct = (productId: string) => {
-    if (confirm('Are you sure you want to delete this product?')) {
-      const productToDelete = products.find(p => p.id === productId);
-      if (productToDelete) {
-        // Add to trash
-        addToTrash({
-          id: productToDelete.id,
-          type: 'product',
-          name: productToDelete.name,
-          category: productToDelete.category,
-          originalData: productToDelete,
-        });
-      }
-      deleteProduct(productId);
-      loadProducts(); // Reload from data store
-      toast.success('Product moved to trash');
-      setViewingProduct(null);
+  const handleAddProduct = async (product: any) => {
+    try {
+      const newProduct = await createProduct(product);
+      await loadProducts(); // Reload from database
+      toast.success('Product added successfully!');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to add product');
     }
   };
 
-  const handleStatusChange = (productId: string, newStatus: 'active' | 'inactive' | 'out-of-stock') => {
-    const product = products.find(p => p.id === productId);
-    if (product) {
-      const updatedProduct = {
-        ...product,
-        status: newStatus,
-        stock: newStatus === 'out-of-stock' ? 0 : product.stock
-      };
-      updateProduct(productId, updatedProduct);
-      loadProducts(); // Reload from data store
-      toast.success(`Product status updated to ${newStatus === 'out-of-stock' ? 'Out of Stock' : newStatus}`);
+  const handleEditProduct = async (product: any) => {
+    try {
+      await updateProduct(product.id, product);
+      await loadProducts(); // Reload from database
+      toast.success('Product updated successfully!');
+      setEditingProduct(null);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update product');
+    }
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    if (confirm('Are you sure you want to delete this product?')) {
+      try {
+        const productToDelete = products.find(p => p.id === productId);
+        if (productToDelete) {
+          // Add to trash
+          addToTrash({
+            id: productToDelete.id,
+            type: 'product',
+            name: productToDelete.name,
+            category: productToDelete.category,
+            originalData: productToDelete,
+          });
+        }
+        await deleteProduct(productId);
+        await loadProducts(); // Reload from database
+        toast.success('Product deleted successfully');
+        setViewingProduct(null);
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to delete product');
+      }
+    }
+  };
+
+  const handleStatusChange = async (productId: string, newStatus: 'active' | 'inactive' | 'out-of-stock') => {
+    try {
+      const product = products.find(p => p.id === productId);
+      if (product) {
+        const updatedProduct = {
+          ...product,
+          status: newStatus,
+          stock: newStatus === 'out-of-stock' ? 0 : product.stock
+        };
+        await updateProduct(productId, updatedProduct);
+        await loadProducts(); // Reload from database
+        toast.success(`Product status updated to ${newStatus === 'out-of-stock' ? 'Out of Stock' : newStatus}`);
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update product status');
     }
   };
 

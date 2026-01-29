@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Menu, X, Search, ShoppingCart, ChevronDown, User } from 'lucide-react';
+import { Menu, X, Search, ShoppingCart, ChevronDown, User, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useCart } from '../lib/cart-context';
+import { useTheme } from '../lib/theme-context';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SearchOverlay } from './SearchOverlay';
 import { NotificationButton } from './NotificationButton';
@@ -14,6 +15,7 @@ interface NavbarProps {
 export function Navbar({ currentPage, onNavigate }: NavbarProps) {
   const { user, isAuthenticated } = useAuth();
   const { itemCount } = useCart();
+  const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [homeDropdownOpen, setHomeDropdownOpen] = useState(false);
   const [shopDropdownOpen, setShopDropdownOpen] = useState(false);
@@ -185,6 +187,21 @@ export function Navbar({ currentPage, onNavigate }: NavbarProps) {
             <div className="hidden lg:block">
               <NotificationButton />
             </div>
+
+            {/* Theme Toggle */}
+            <motion.button
+              onClick={toggleTheme}
+              className="hidden lg:block p-2 hover:bg-secondary/50 rounded-full transition-colors"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-5 h-5 text-muted-foreground" />
+              ) : (
+                <Moon className="w-5 h-5 text-muted-foreground" />
+              )}
+            </motion.button>
 
             {/* Shopping Cart Icon */}
             <motion.button

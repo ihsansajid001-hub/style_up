@@ -11,28 +11,13 @@ Options -Indexes +FollowSymLinks
 
 # Protect sensitive files
 <FilesMatch "^\.">
-    Order allow,deny
-    Deny from all
+    Require all denied
 </FilesMatch>
 
 # Prevent access to config files
 <FilesMatch "(database\.php|constants\.php|\.env)$">
-    Order allow,deny
-    Deny from all
+    Require all denied
 </FilesMatch>
-
-# Enable URL rewriting
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteBase /styleup-api/
-    
-    # Don't rewrite if file or directory exists
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    
-    # Route everything through index.php
-    RewriteRule ^(.*)$ index.php?request=$1 [QSA,L]
-</IfModule>
 
 # PHP settings
 <IfModule mod_php.c>

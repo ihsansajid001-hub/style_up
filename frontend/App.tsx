@@ -5,6 +5,7 @@ import { AdminAuthProvider, useAdminAuth } from './lib/admin-auth-context';
 import { CartProvider } from './lib/cart-context';
 import { WishlistProvider } from './lib/wishlist-context';
 import { ReviewsProvider } from './lib/reviews-context';
+import { ThemeProvider } from './lib/theme-context';
 import { Navbar } from './components/Navbar';
 import { SupplierNavbar } from './components/SupplierNavbar';
 import { AdminNavbar } from './components/AdminNavbar';
@@ -185,17 +186,19 @@ function OrderTrackingWrapper({ onNavigate }: { onNavigate: (page: string) => vo
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <AdminAuthProvider>
-          <CartProvider>
-            <WishlistProvider>
-              <ReviewsProvider>
-                <AppContent />
-              </ReviewsProvider>
-            </WishlistProvider>
-          </CartProvider>
-        </AdminAuthProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <AdminAuthProvider>
+            <CartProvider>
+              <WishlistProvider>
+                <ReviewsProvider>
+                  <AppContent />
+                </ReviewsProvider>
+              </WishlistProvider>
+            </CartProvider>
+          </AdminAuthProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

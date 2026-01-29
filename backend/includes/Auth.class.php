@@ -248,6 +248,24 @@ class Auth {
     }
     
     /**
+     * Verify admin token
+     */
+    public function verifyAdminToken($token) {
+        try {
+            $payload = $this->verifyToken($token);
+            
+            if (!$payload || $payload['type'] !== 'admin') {
+                return false;
+            }
+            
+            return $payload;
+            
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+    
+    /**
      * Get user by ID
      */
     public function getUserById($user_id) {

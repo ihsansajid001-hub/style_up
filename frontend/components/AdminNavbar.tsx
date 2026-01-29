@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { User, Settings, Lock, LogOut } from 'lucide-react';
+import { User, Settings, Lock, LogOut, Moon, Sun } from 'lucide-react';
 import { useAdminAuth } from '../lib/admin-auth-context';
+import { useTheme } from '../lib/theme-context';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { AdminNotificationButton } from './AdminNotificationButton';
@@ -11,6 +12,7 @@ interface AdminNavbarProps {
 
 export function AdminNavbar({ onNavigate }: AdminNavbarProps) {
   const { admin, adminSignOut } = useAdminAuth();
+  const { theme, toggleTheme } = useTheme();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [profileData, setProfileData] = useState({
@@ -67,6 +69,21 @@ export function AdminNavbar({ onNavigate }: AdminNavbarProps) {
 
             {/* Right - Admin Profile */}
             <div className="flex justify-end items-center space-x-3">
+              {/* Theme Toggle */}
+              <motion.button
+                onClick={toggleTheme}
+                className="p-2 hover:bg-secondary/50 rounded-full transition-colors"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-5 h-5 text-foreground" />
+                ) : (
+                  <Moon className="w-5 h-5 text-foreground" />
+                )}
+              </motion.button>
+
               {/* Admin Notification Button */}
               <AdminNotificationButton />
               

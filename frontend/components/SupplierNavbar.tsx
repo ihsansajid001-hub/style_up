@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { User, Settings, Lock, LogOut } from 'lucide-react';
+import { User, Settings, Lock, LogOut, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
+import { useTheme } from '../lib/theme-context';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 
@@ -11,6 +12,7 @@ interface SupplierNavbarProps {
 
 export function SupplierNavbar({ currentPage, onNavigate }: SupplierNavbarProps) {
   const { user, signOut } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [profileData, setProfileData] = useState({
@@ -68,7 +70,22 @@ export function SupplierNavbar({ currentPage, onNavigate }: SupplierNavbarProps)
             </motion.div>
 
             {/* Right - Supplier Profile */}
-            <div className="w-32 flex justify-end">
+            <div className="w-32 flex justify-end items-center space-x-3">
+              {/* Theme Toggle */}
+              <motion.button
+                onClick={toggleTheme}
+                className="p-2 hover:bg-secondary/50 rounded-full transition-colors"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-5 h-5 text-foreground" />
+                ) : (
+                  <Moon className="w-5 h-5 text-foreground" />
+                )}
+              </motion.button>
+
               <div className="relative">
                 <motion.button
                   onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}

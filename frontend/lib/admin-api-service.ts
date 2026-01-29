@@ -1,0 +1,177 @@
+// Admin API Service - Connects to real backend database
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
+
+// Get admin token from localStorage
+const getAdminToken = (): string | null => {
+  const adminAuth = localStorage.getItem('styleup_admin_auth');
+  if (adminAuth) {
+    try {
+      const parsed = JSON.parse(adminAuth);
+      return parsed.token || null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};
+
+// API request helper with admin auth
+const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
+  const token = getAdminToken();
+  
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+  
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+  
+  const data = await response.json();
+  
+  if (!response.ok) {
+    throw new Error(data.message || 'API request failed');
+  }
+  
+  return data;
+};
+
+// ============================================
+// USER MANAGEMENT APIs
+// ============================================
+
+export const getAllUsers = async () => {
+  const response = await apiRequest('/admin/users/get-all.php');
+  return response.data;
+};
+
+export const updateUser = async (userId: string, userData: any) => {
+  const response = await apiRequest('/admin/users/update.php', {
+    method: 'PUT',
+    body: JSON.stringify({ id: userId, ...userData }),
+  });
+  return response.data;
+};
+
+export const deleteUser = async (userId: string) => {
+  const response = await apiRequest(`/admin/users/delete.php?id=${userId}`, {
+    method: 'DELETE',
+  });
+  return response.data;
+};
+
+// ============================================
+// PRODUCT MANAGEMENT APIs
+// ============================================
+
+export const getAllProducts = async () => {
+  const response = await apiRequest('/admin/products/get-all.php');
+  return response.data;
+};
+
+export const createProduct = async (productData: any) => {
+  const response = await apiRequest('/admin/products/create.php', {
+    method: 'POST',
+    body: JSON.stringify(productData),
+  });
+  return response.data;
+};
+
+export const updateProduct = async (productId: string, productData: any) => {
+  const response = await apiRequest('/admin/products/update.php', {
+    method: 'PUT',
+    body: JSON.stringify({ id: productId, ...productData }),
+  });
+  return response.data;
+};
+
+export const deleteProduct = async (productId: string) => {
+  const response = await apiRequest(`/admin/products/delete.php?id=${productId}`, {
+    method: 'DELETE',
+  });
+  return response.data;
+};
+
+// ============================================
+// SUPPLIER MANAGEMENT APIs
+// ============================================
+
+export const getAllSuppliers = async () => {
+  // Suppliers are users with role='SUPPLIER'
+  const users = await getAllUsers();
+  return users.filter((user: any) => user.accountType === 'supplier');
+};
+
+export const approveSupplier = async (supplierId: string) => {
+  const response = await apiRequest('/admin/suppliers/approve.php', {
+    method: 'POST',
+    body: JSON.stringify({ supplierId }),
+  });
+  return response.data;
+};
+
+export const rejectSupplier = async (supplierId: string) => {
+  const response = await apiRequest('/admin/suppliers/reject.php', {
+    method: 'POST',
+    body: JSON.stringify({ supplierId }),
+  });
+  return response.data;
+};
+
+// ============================================
+// ORDER MANAGEMENT APIs
+// ============================================
+
+export const getAllOrders = async () => {
+  const response = await apiRequest('/admin/orders/get-all.php');
+  return response.data;
+};
+
+export const updateOrderStatus = async (orderId: string, status: string) => {
+  const response = await apiRequest('/admin/orders/update-status.php', {
+    method: 'PUT',
+    body: JSON.stringify({ orderId, status }),
+  });
+  return response.data;
+};
+
+// ============================================
+// CATEGORY MANAGEMENT APIs
+// ============================================
+
+export const getAllCategories = async () => {
+  const response = await apiRequest('/categories/get-all.php');
+  return response.data;
+};
+
+// ============================================
+// ANALYTICS APIs
+// ============================================
+
+export const getAnalytics = async () => {
+  const response = await apiRequest('/admin/analytics/get-stats.php');
+  return response.data;
+};
+
+// ============================================
+// ACTIVITY LOGS APIs
+// ============================================
+
+export const getActivityLogs = async () => {
+  const response = await apiRequest('/admin/activity-logs/get-all.php');
+  return response.data;
+};
+
+export const createActivityLog = async (logData: any) => {
+  const response = await apiRequest('/admin/activity-logs/create.php', {
+    method: 'POST',
+    body: JSON.stringify(logData),
+  });
+  return response.data;
+};

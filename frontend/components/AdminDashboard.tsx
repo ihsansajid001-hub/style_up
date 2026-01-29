@@ -1,6 +1,25 @@
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'sonner';
+import { 
+  Users, Store, Package, ShoppingCart, DollarSign, TrendingUp, 
+  LayoutDashboard, BarChart3, Settings, LogOut, Bell, Clock, 
+  Activity, Trash2, ChevronRight, Moon, Sun 
+} from 'lucide-react';
 import { getUsers, getProducts, getSuppliers, getOrders } from '../lib/data-store';
 import { getActivityLogs } from '../lib/activity-logger';
 import { getUnreadCount } from '../lib/notification-service';
+import { useAdminAuth } from '../lib/admin-auth-context';
+import { useTheme } from '../lib/theme-context';
+import { UserManagement } from './admin/UserManagement';
+import { SupplierManagement } from './admin/SupplierManagement';
+import { ProductManagement } from './admin/ProductManagement';
+import { OrderManagement } from './admin/OrderManagement';
+import { AnalyticsDashboard } from './admin/AnalyticsDashboard';
+import { ActivityLogs } from './admin/ActivityLogs';
+import { TrashManagement } from './admin/TrashManagement';
+import { AdminNotifications } from './admin/AdminNotifications';
+import { PendingApproval } from './admin/PendingApproval';
 
 interface AdminDashboardProps {
   onNavigate: (page: string) => void;
@@ -8,6 +27,7 @@ interface AdminDashboardProps {
 
 export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
   const { admin, adminSignOut, updateAdminPassword, updateAdminProfile } = useAdminAuth();
+  const { theme, toggleTheme } = useTheme();
   const [activeView, setActiveView] = useState<'overview' | 'users' | 'suppliers' | 'products' | 'orders' | 'analytics' | 'activity-logs' | 'trash' | 'notifications' | 'pending-approval'>('overview');
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [showEditProfile, setShowEditProfile] = useState(false);
@@ -149,7 +169,22 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
             </motion.div>
 
             {/* Right - Admin Profile */}
-            <div className="w-32 flex justify-end">
+            <div className="w-32 flex justify-end items-center space-x-3">
+              {/* Theme Toggle */}
+              <motion.button
+                onClick={toggleTheme}
+                className="p-2 hover:bg-secondary/50 rounded-full transition-colors"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-5 h-5 text-foreground" />
+                ) : (
+                  <Moon className="w-5 h-5 text-foreground" />
+                )}
+              </motion.button>
+
               <div className="relative">
                 <motion.button
                   onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}

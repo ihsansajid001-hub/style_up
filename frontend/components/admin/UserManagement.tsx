@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Filter, Edit, Trash2, Eye, X, Check, Ban, UserCheck, User as UserIcon, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { getAllUsers, updateUser, deleteUser } from '../../lib/admin-api-service';
 
 interface User {
   id: string;
@@ -28,36 +29,20 @@ export function UserManagement() {
 
   // Load users from localStorage (REAL DATA)
   const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  // Function to load users from localStorage
-  const loadUsers = () => {
-    const storedUsers = localStorage.getItem('styleup_users');
-    if (storedUsers) {
-      try {
-        const parsedUsers = JSON.parse(storedUsers);
-        // Map the stored users to the User interface format
-        const formattedUsers = parsedUsers.map((u: any) => ({
-          id: u.id,
-          name: u.name,
-          email: u.email,
-          accountType: u.accountType,
-          status: u.status || 'active', // Default to active if not set
-          joinedAt: u.createdAt ? new Date(u.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-          phone: u.phone,
-          address: u.address,
-          totalOrders: u.totalOrders || 0,
-          totalSpent: u.totalSpent || 0,
-          profilePicture: u.profilePicture
-        }));
-        setUsers(formattedUsers);
-        console.log('✅ Users loaded:', formattedUsers.length, 'users');
-      } catch (error) {
-        console.error('❌ Error loading users:', error);
-        toast.error('Failed to load users');
-      }
-    } else {
-      console.log('⚠️ No users found in localStorage');
-      setUsers([]);
+  // Function to load users from backend API
+  const loadUsers = async () => {
+    setLoading(true);
+    try {
+      const data = await getAllUsers();
+      setUsers(data);
+      console.log('✅ Users loaded from database:', data.length, 'users');
+    } catch (error: any) {
+      console.error('❌ Error loading users:', error);
+      toast.error(error.message || 'Failed to load users from database');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -73,37 +58,6 @@ export function UserManagement() {
   useEffect(() => {
     // Initial load
     loadUsers();
-
-    // Listen for new user registrations (REAL-TIME)
-    const handleUserRegistered = (event: any) => {
-      console.log('🔔 NEW USER REGISTERED:', event.detail);
-      loadUsers(); // Reload all users
-      toast.success(`New ${event.detail.accountType} registered: ${event.detail.name}`, {
-        duration: 5000,
-      });
-    };
-
-    // Listen for storage changes from other tabs
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'styleup_users') {
-        console.log('🔄 Users updated in another tab');
-        loadUsers();
-      }
-    };
-
-    window.addEventListener('userRegistered', handleUserRegistered as EventListener);
-    window.addEventListener('storage', handleStorageChange);
-
-    // Also reload every 3 seconds as backup
-    const interval = setInterval(() => {
-      loadUsers();
-    }, 3000);
-
-    return () => {
-      window.removeEventListener('userRegistered', handleUserRegistered as EventListener);
-      window.removeEventListener('storage', handleStorageChange);
-      clearInterval(interval);
-    };
   }, []);
 
   const filteredUsers = users.filter(user => {
@@ -114,61 +68,45 @@ export function UserManagement() {
     return matchesSearch && matchesType && matchesStatus;
   });
 
-  const handleStatusChange = (userId: string, newStatus: 'active' | 'inactive' | 'suspended') => {
-    // Update state
-    setUsers(prev => prev.map(user => 
-      user.id === userId ? { ...user, status: newStatus } : user
-    ));
-    
-    // Update localStorage
-    const storedUsers = localStorage.getItem('styleup_users');
-    if (storedUsers) {
-      const parsedUsers = JSON.parse(storedUsers);
-      const updatedUsers = parsedUsers.map((u: any) => 
-        u.id === userId ? { ...u, status: newStatus } : u
-      );
-      localStorage.setItem('styleup_users', JSON.stringify(updatedUsers));
+  const handleStatusChange = async (userId: string, newStatus: 'active' | 'inactive' | 'suspended') => {
+    try {
+      await updateUser(userId, { status: newStatus });
+      // Update local state
+      setUsers(prev => prev.map(user => 
+        user.id === userId ? { ...user, status: newStatus } : user
+      ));
+      toast.success(`User status updated to ${newStatus}`);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update user status');
     }
-    
-    toast.success(`User status updated to ${newStatus}`);
   };
 
-  const handleDeleteUser = (userId: string) => {
+  const handleDeleteUser = async (userId: string) => {
     if (confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-      // Update state
-      setUsers(prev => prev.filter(user => user.id !== userId));
-      
-      // Update localStorage
-      const storedUsers = localStorage.getItem('styleup_users');
-      if (storedUsers) {
-        const parsedUsers = JSON.parse(storedUsers);
-        const updatedUsers = parsedUsers.filter((u: any) => u.id !== userId);
-        localStorage.setItem('styleup_users', JSON.stringify(updatedUsers));
+      try {
+        await deleteUser(userId);
+        // Update local state
+        setUsers(prev => prev.filter(user => user.id !== userId));
+        toast.success('User deleted successfully');
+        setShowViewModal(false);
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to delete user');
       }
-      
-      toast.success('User deleted successfully');
-      setShowViewModal(false);
     }
   };
 
-  const handleEditUser = (updatedUser: User) => {
-    // Update state
-    setUsers(prev => prev.map(user => 
-      user.id === updatedUser.id ? updatedUser : user
-    ));
-    
-    // Update localStorage
-    const storedUsers = localStorage.getItem('styleup_users');
-    if (storedUsers) {
-      const parsedUsers = JSON.parse(storedUsers);
-      const updatedUsers = parsedUsers.map((u: any) => 
-        u.id === updatedUser.id ? { ...u, ...updatedUser } : u
-      );
-      localStorage.setItem('styleup_users', JSON.stringify(updatedUsers));
+  const handleEditUser = async (updatedUser: User) => {
+    try {
+      await updateUser(updatedUser.id, updatedUser);
+      // Update local state
+      setUsers(prev => prev.map(user => 
+        user.id === updatedUser.id ? updatedUser : user
+      ));
+      toast.success('User updated successfully');
+      setShowEditModal(false);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update user');
     }
-    
-    toast.success('User updated successfully');
-    setShowEditModal(false);
   };
 
   const getStatusBadge = (status: string) => {
@@ -186,18 +124,18 @@ export function UserManagement() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-            Real-time user data • Auto-refreshes every 3 seconds
+            Real-time data from MySQL database
           </p>
         </div>
         <button
           onClick={handleRefresh}
-          disabled={isRefreshing}
+          disabled={isRefreshing || loading}
           className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-all disabled:opacity-50"
           style={{ fontFamily: 'Cormorant Garamond, serif' }}
           title="Manually refresh users"
         >
-          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
+          <RefreshCw className={`w-4 h-4 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+          <span>{loading ? 'Loading...' : 'Refresh'}</span>
         </button>
       </div>
 
