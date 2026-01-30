@@ -5,7 +5,7 @@ export interface ActivityLog {
   userId: string;
   userName: string;
   userEmail: string;
-  accountType: 'user' | 'supplier' | 'admin';
+  accountType?: 'user' | 'supplier' | 'admin';
   action: 'login' | 'logout' | 'register' | 'profile_update' | 'password_change' | 'order_placed' | 'product_added' | 'product_updated' | 'product_deleted';
   timestamp: string;
   ipAddress?: string;

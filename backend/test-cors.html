@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORS Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-box {
+            border: 2px solid #ddd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        pre {
+            background-color: #f4f4f4;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 CORS Test Page</h1>
+    <p>This page tests if CORS is working correctly for your API.</p>
+
+    <div class="test-box">
+        <h2>Test 1: Simple CORS Test</h2>
+        <button onclick="testSimpleCors()">Run Test</button>
+        <div id="simple-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 2: Categories Endpoint (No Auth)</h2>
+        <button onclick="testCategories()">Run Test</button>
+        <div id="categories-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 3: Admin Categories (With Auth)</h2>
+        <input type="text" id="token" placeholder="Enter admin token" style="width: 100%; padding: 8px; margin: 10px 0;">
+        <button onclick="testAdminCategories()">Run Test</button>
+        <div id="admin-result"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost/styleup-api';
+
+        function showResult(elementId, success, message, data = null) {
+            const element = document.getElementById(elementId);
+            element.className = success ? 'success' : 'error';
+            element.innerHTML = `
+                <h3>${success ? '✅ Success' : '❌ Error'}</h3>
+                <p>${message}</p>
+                ${data ? `<pre>${JSON.stringify(data, null, 2)}</pre>` : ''}
+            `;
+        }
+
+        async function testSimpleCors() {
+            const resultId = 'simple-result';
+            try {
+                const response = await fetch(`${API_URL}/test-cors-simple.php`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResult(resultId, true, 'CORS is working! Headers are being set correctly.', data);
+                } else {
+                    showResult(resultId, false, 'Unexpected response from server.', data);
+                }
+            } catch (error) {
+                showResult(resultId, false, `CORS Error: ${error.message}`);
+            }
+        }
+
+        async function testCategories() {
+            const resultId = 'categories-result';
+            try {
+                const response = await fetch(`${API_URL}/api/categories/get-all.php`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResult(resultId, true, `Found ${data.data.length} categories`, data);
+                } else {
+                    showResult(resultId, false, data.message || 'Failed to fetch categories', data);
+                }
+            } catch (error) {
+                showResult(resultId, false, `Error: ${error.message}`);
+            }
+        }
+
+        async function testAdminCategories() {
+            const resultId = 'admin-result';
+            const token = document.getElementById('token').value;
+            
+            if (!token) {
+                showResult(resultId, false, 'Please enter an admin token');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/api/admin/categories/get-all.php`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResult(resultId, true, `Found ${data.data.length} categories (with auth)`, data);
+                } else {
+                    showResult(resultId, false, data.message || 'Failed to fetch admin categories', data);
+                }
+            } catch (error) {
+                showResult(resultId, false, `Error: ${error.message}`);
+            }
+        }
+
+        // Auto-run simple test on load
+        window.onload = () => {
+            testSimpleCors();
+        };
+    </script>
+</body>
+</html>

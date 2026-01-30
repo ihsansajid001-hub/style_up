@@ -3,16 +3,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Filter, Edit, Trash2, Eye, X, Check, Ban, UserCheck, User as UserIcon, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAllUsers, updateUser, deleteUser } from '../../lib/admin-api-service';
+import { SafeImage } from '../SafeImage';
 
-interface User {
+interface Customer {
   id: string;
+  customerId?: string;
   name: string;
   email: string;
-  accountType: 'user' | 'supplier';
+  accountType: 'customer';
   status: 'active' | 'inactive' | 'suspended';
   joinedAt: string;
   profilePicture?: string;
   phone?: string;
+  dob?: string;
   address?: string;
   totalOrders?: number;
   totalSpent?: number;
@@ -20,27 +23,26 @@ interface User {
 
 export function UserManagement() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'user' | 'supplier'>('all');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive' | 'suspended'>('all');
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Load users from localStorage (REAL DATA)
-  const [users, setUsers] = useState<User[]>([]);
+  // Load customers from database (REAL DATA)
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Function to load users from backend API
-  const loadUsers = async () => {
+  // Function to load customers from backend API
+  const loadCustomers = async () => {
     setLoading(true);
     try {
       const data = await getAllUsers();
-      setUsers(data);
-      console.log('✅ Users loaded from database:', data.length, 'users');
+      setCustomers(data);
+      console.log('✅ Customers loaded from database:', data.length, 'customers');
     } catch (error: any) {
-      console.error('❌ Error loading users:', error);
-      toast.error(error.message || 'Failed to load users from database');
+      console.error('❌ Error loading customers:', error);
+      toast.error(error.message || 'Failed to load customers from database');
     } finally {
       setLoading(false);
     }
@@ -49,63 +51,62 @@ export function UserManagement() {
   // Manual refresh function
   const handleRefresh = () => {
     setIsRefreshing(true);
-    loadUsers();
-    toast.success('Users refreshed!');
+    loadCustomers();
+    toast.success('Customers refreshed!');
     setTimeout(() => setIsRefreshing(false), 500);
   };
 
-  // Load users on mount and set up real-time listeners
+  // Load customers on mount
   useEffect(() => {
     // Initial load
-    loadUsers();
+    loadCustomers();
   }, []);
 
-  const filteredUsers = users.filter(user => {
-    const matchesSearch = user.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         user.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = filterType === 'all' || user.accountType === filterType;
-    const matchesStatus = filterStatus === 'all' || user.status === filterStatus;
-    return matchesSearch && matchesType && matchesStatus;
+  const filteredCustomers = customers.filter(customer => {
+    const matchesSearch = customer.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                         customer.email.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = filterStatus === 'all' || customer.status === filterStatus;
+    return matchesSearch && matchesStatus;
   });
 
-  const handleStatusChange = async (userId: string, newStatus: 'active' | 'inactive' | 'suspended') => {
+  const handleStatusChange = async (customerId: string, newStatus: 'active' | 'inactive' | 'suspended') => {
     try {
-      await updateUser(userId, { status: newStatus });
+      await updateUser(customerId, { status: newStatus });
       // Update local state
-      setUsers(prev => prev.map(user => 
-        user.id === userId ? { ...user, status: newStatus } : user
+      setCustomers(prev => prev.map(customer => 
+        customer.id === customerId ? { ...customer, status: newStatus } : customer
       ));
-      toast.success(`User status updated to ${newStatus}`);
+      toast.success(`Customer status updated to ${newStatus}`);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to update user status');
+      toast.error(error.message || 'Failed to update customer status');
     }
   };
 
-  const handleDeleteUser = async (userId: string) => {
-    if (confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+  const handleDeleteCustomer = async (customerId: string) => {
+    if (confirm('Are you sure you want to delete this customer? This action cannot be undone.')) {
       try {
-        await deleteUser(userId);
+        await deleteUser(customerId);
         // Update local state
-        setUsers(prev => prev.filter(user => user.id !== userId));
-        toast.success('User deleted successfully');
+        setCustomers(prev => prev.filter(customer => customer.id !== customerId));
+        toast.success('Customer deleted successfully');
         setShowViewModal(false);
       } catch (error: any) {
-        toast.error(error.message || 'Failed to delete user');
+        toast.error(error.message || 'Failed to delete customer');
       }
     }
   };
 
-  const handleEditUser = async (updatedUser: User) => {
+  const handleEditCustomer = async (updatedCustomer: Customer) => {
     try {
-      await updateUser(updatedUser.id, updatedUser);
+      await updateUser(updatedCustomer.id, updatedCustomer);
       // Update local state
-      setUsers(prev => prev.map(user => 
-        user.id === updatedUser.id ? updatedUser : user
+      setCustomers(prev => prev.map(customer => 
+        customer.id === updatedCustomer.id ? updatedCustomer : customer
       ));
-      toast.success('User updated successfully');
+      toast.success('Customer updated successfully');
       setShowEditModal(false);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to update user');
+      toast.error(error.message || 'Failed to update customer');
     }
   };
 
@@ -145,7 +146,7 @@ export function UserManagement() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Search users by name or email..."
+            placeholder="Search customers by name or email..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
@@ -153,16 +154,6 @@ export function UserManagement() {
           />
         </div>
         <div className="flex gap-2">
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value as any)}
-            className="px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-            style={{ fontFamily: 'Cormorant Garamond, serif' }}
-          >
-            <option value="all">All Types</option>
-            <option value="user">Customers</option>
-            <option value="supplier">Suppliers</option>
-          </select>
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value as any)}
@@ -178,32 +169,28 @@ export function UserManagement() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-card rounded-lg p-4 border border-border">
-          <p className="text-sm text-muted-foreground mb-1">Total Users</p>
-          <p className="text-2xl font-semibold text-foreground">{users.length}</p>
-        </div>
-        <div className="bg-card rounded-lg p-4 border border-border">
-          <p className="text-sm text-muted-foreground mb-1">Customers</p>
-          <p className="text-2xl font-semibold text-foreground">{users.filter(u => u.accountType === 'user').length}</p>
-        </div>
-        <div className="bg-card rounded-lg p-4 border border-border">
-          <p className="text-sm text-muted-foreground mb-1">Suppliers</p>
-          <p className="text-2xl font-semibold text-foreground">{users.filter(u => u.accountType === 'supplier').length}</p>
+          <p className="text-sm text-muted-foreground mb-1">Total Customers</p>
+          <p className="text-2xl font-semibold text-foreground">{customers.length}</p>
         </div>
         <div className="bg-card rounded-lg p-4 border border-border">
           <p className="text-sm text-muted-foreground mb-1">Active</p>
-          <p className="text-2xl font-semibold text-green-600">{users.filter(u => u.status === 'active').length}</p>
+          <p className="text-2xl font-semibold text-green-600">{customers.filter(c => c.status === 'active').length}</p>
+        </div>
+        <div className="bg-card rounded-lg p-4 border border-border">
+          <p className="text-sm text-muted-foreground mb-1">Total Orders</p>
+          <p className="text-2xl font-semibold text-foreground">{customers.reduce((sum, c) => sum + (c.totalOrders || 0), 0)}</p>
         </div>
       </div>
 
-      {/* Users Table */}
+      {/* Customers Table */}
       <div className="bg-card rounded-xl border border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-secondary/50">
               <tr>
-                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>User</th>
+                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Customer</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Type</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Status</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Joined</th>
@@ -212,55 +199,58 @@ export function UserManagement() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredUsers.map((user) => (
+              {filteredCustomers.map((customer) => (
                 <motion.tr
-                  key={user.id}
+                  key={customer.id}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   className="hover:bg-secondary/30 transition-colors"
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      {user.profilePicture ? (
-                        <img 
-                          src={user.profilePicture} 
-                          alt={user.name} 
+                      {customer.profilePicture ? (
+                        <SafeImage 
+                          src={customer.profilePicture} 
+                          alt={customer.name} 
                           className="w-10 h-10 rounded-full object-cover"
+                          fallback={
+                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                              <span className="text-sm font-medium text-primary">
+                                {customer.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                              </span>
+                            </div>
+                          }
                         />
                       ) : (
                         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                           <span className="text-sm font-medium text-primary">
-                            {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                            {customer.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                           </span>
                         </div>
                       )}
                       <div>
-                        <p className="text-foreground font-medium">{user.name}</p>
-                        <p className="text-sm text-muted-foreground">{user.email}</p>
+                        <p className="text-foreground font-medium">{customer.name}</p>
+                        <p className="text-sm text-muted-foreground">{customer.email}</p>
                       </div>
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      user.accountType === 'supplier' 
-                        ? 'bg-purple-500/10 text-purple-600' 
-                        : 'bg-blue-500/10 text-blue-600'
-                    }`}>
-                      {user.accountType === 'supplier' ? 'Supplier' : 'Customer'}
+                    <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-600">
+                      Customer
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusBadge(user.status)}`}>
-                      {user.status.charAt(0).toUpperCase() + user.status.slice(1)}
+                    <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusBadge(customer.status)}`}>
+                      {customer.status.charAt(0).toUpperCase() + customer.status.slice(1)}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-muted-foreground">{user.joinedAt}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{user.totalOrders || 0}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{customer.joinedAt}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{customer.totalOrders || 0}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center space-x-2">
                       <button
                         onClick={() => {
-                          setSelectedUser(user);
+                          setSelectedCustomer(customer);
                           setShowViewModal(true);
                         }}
                         className="p-2 hover:bg-secondary rounded-lg transition-colors"
@@ -270,27 +260,27 @@ export function UserManagement() {
                       </button>
                       <button
                         onClick={() => {
-                          setSelectedUser(user);
+                          setSelectedCustomer(customer);
                           setShowEditModal(true);
                         }}
                         className="p-2 hover:bg-secondary rounded-lg transition-colors"
-                        title="Edit User"
+                        title="Edit Customer"
                       >
                         <Edit className="w-4 h-4 text-muted-foreground" />
                       </button>
-                      {user.status === 'active' ? (
+                      {customer.status === 'active' ? (
                         <button
-                          onClick={() => handleStatusChange(user.id, 'suspended')}
+                          onClick={() => handleStatusChange(customer.id, 'suspended')}
                           className="p-2 hover:bg-red-500/10 rounded-lg transition-colors"
-                          title="Suspend User"
+                          title="Suspend Customer"
                         >
                           <Ban className="w-4 h-4 text-red-500" />
                         </button>
                       ) : (
                         <button
-                          onClick={() => handleStatusChange(user.id, 'active')}
+                          onClick={() => handleStatusChange(customer.id, 'active')}
                           className="p-2 hover:bg-green-500/10 rounded-lg transition-colors"
-                          title="Activate User"
+                          title="Activate Customer"
                         >
                           <UserCheck className="w-4 h-4 text-green-500" />
                         </button>
@@ -304,9 +294,9 @@ export function UserManagement() {
         </div>
       </div>
 
-      {/* View User Modal */}
+      {/* View Customer Modal */}
       <AnimatePresence>
-        {showViewModal && selectedUser && (
+        {showViewModal && selectedCustomer && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0 }}
@@ -323,7 +313,7 @@ export function UserManagement() {
             >
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-2xl text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                  User Details
+                  Customer Details
                 </h3>
                 <button onClick={() => setShowViewModal(false)} className="p-2 hover:bg-secondary rounded-lg">
                   <X className="w-5 h-5" />
@@ -334,58 +324,51 @@ export function UserManagement() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Name</p>
-                    <p className="text-foreground font-medium">{selectedUser.name}</p>
+                    <p className="text-foreground font-medium">{selectedCustomer.name}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Email</p>
-                    <p className="text-foreground font-medium">{selectedUser.email}</p>
+                    <p className="text-foreground font-medium">{selectedCustomer.email}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Phone</p>
-                    <p className="text-foreground font-medium">{selectedUser.phone || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground mb-1">Account Type</p>
-                    <p className="text-foreground font-medium capitalize">{selectedUser.accountType}</p>
+                    <p className="text-foreground font-medium">{selectedCustomer.phone || 'N/A'}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Status</p>
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusBadge(selectedUser.status)}`}>
-                      {selectedUser.status.charAt(0).toUpperCase() + selectedUser.status.slice(1)}
+                    <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusBadge(selectedCustomer.status)}`}>
+                      {selectedCustomer.status.charAt(0).toUpperCase() + selectedCustomer.status.slice(1)}
                     </span>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Joined</p>
-                    <p className="text-foreground font-medium">{selectedUser.joinedAt}</p>
+                    <p className="text-foreground font-medium">{selectedCustomer.joinedAt}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">Total Orders</p>
+                    <p className="text-foreground font-medium">{selectedCustomer.totalOrders || 0}</p>
                   </div>
                 </div>
 
-                {selectedUser.accountType === 'user' && (
-                  <>
-                    <div>
-                      <p className="text-sm text-muted-foreground mb-1">Address</p>
-                      <p className="text-foreground font-medium">{selectedUser.address || 'N/A'}</p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <p className="text-sm text-muted-foreground mb-1">Total Orders</p>
-                        <p className="text-foreground font-medium">{selectedUser.totalOrders || 0}</p>
-                      </div>
-                      <div>
-                        <p className="text-sm text-muted-foreground mb-1">Total Spent</p>
-                        <p className="text-foreground font-medium">${selectedUser.totalSpent?.toFixed(2) || '0.00'}</p>
-                      </div>
-                    </div>
-                  </>
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Total Spent</p>
+                  <p className="text-foreground font-medium">${selectedCustomer.totalSpent?.toFixed(2) || '0.00'}</p>
+                </div>
+
+                {selectedCustomer.address && (
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">Address</p>
+                    <p className="text-foreground font-medium">{selectedCustomer.address}</p>
+                  </div>
                 )}
               </div>
 
               <div className="flex items-center justify-end space-x-3 mt-6 pt-6 border-t border-border">
                 <button
-                  onClick={() => handleDeleteUser(selectedUser.id)}
+                  onClick={() => handleDeleteCustomer(selectedCustomer.id)}
                   className="px-6 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-colors"
                 >
-                  Delete User
+                  Delete Customer
                 </button>
                 <button
                   onClick={() => setShowViewModal(false)}
@@ -399,13 +382,13 @@ export function UserManagement() {
         )}
       </AnimatePresence>
 
-      {/* Edit User Modal */}
+      {/* Edit Customer Modal */}
       <AnimatePresence>
-        {showEditModal && selectedUser && (
-          <EditUserModal
-            user={selectedUser}
+        {showEditModal && selectedCustomer && (
+          <EditCustomerModal
+            customer={selectedCustomer}
             onClose={() => setShowEditModal(false)}
-            onSave={handleEditUser}
+            onSave={handleEditCustomer}
           />
         )}
       </AnimatePresence>
@@ -413,9 +396,9 @@ export function UserManagement() {
   );
 }
 
-// Edit User Modal Component
-function EditUserModal({ user, onClose, onSave }: { user: User; onClose: () => void; onSave: (user: User) => void }) {
-  const [formData, setFormData] = useState(user);
+// Edit Customer Modal Component
+function EditCustomerModal({ customer, onClose, onSave }: { customer: Customer; onClose: () => void; onSave: (customer: Customer) => void }) {
+  const [formData, setFormData] = useState(customer);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -439,7 +422,7 @@ function EditUserModal({ user, onClose, onSave }: { user: User; onClose: () => v
       >
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-2xl text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            Edit User
+            Edit Customer
           </h3>
           <button onClick={onClose} className="p-2 hover:bg-secondary rounded-lg">
             <X className="w-5 h-5" />
@@ -491,17 +474,15 @@ function EditUserModal({ user, onClose, onSave }: { user: User; onClose: () => v
             </div>
           </div>
 
-          {formData.accountType === 'user' && (
-            <div>
-              <label className="block text-sm text-foreground mb-2">Address</label>
-              <textarea
-                value={formData.address || ''}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-                rows={3}
-              />
-            </div>
-          )}
+          <div>
+            <label className="block text-sm text-foreground mb-2">Address</label>
+            <textarea
+              value={formData.address || ''}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+              rows={3}
+            />
+          </div>
 
           <div className="flex items-center justify-end space-x-3 pt-6 border-t border-border">
             <button

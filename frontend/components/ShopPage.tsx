@@ -17,6 +17,26 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
   const [selectedType, setSelectedType] = useState('all'); // 'all', 'fashion', 'decorations', 'furniture', 'accessories', 'paintings'
   const [priceRange, setPriceRange] = useState('all');
   const [hasInitialCategory, setHasInitialCategory] = useState(false);
+  const [dbCategories, setDbCategories] = useState<Array<{ id: number; name: string; slug: string }>>([]);
+
+  // Load categories from database
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  const loadCategories = async () => {
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      const response = await fetch(`${apiUrl}/categories/get-all.php`);
+      const data = await response.json();
+      
+      if (data.success && data.data && data.data.length > 0) {
+        setDbCategories(data.data);
+      }
+    } catch (error) {
+      console.error('Failed to load categories:', error);
+    }
+  };
 
   // Set initial category filter when component loads
   useEffect(() => {
@@ -33,12 +53,29 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
     ...decorationProducts.map(p => ({ ...p, type: 'decorations' }))
   ];
 
-  // Get categories based on type
-  const availableCategories = selectedType === 'fashion' 
-    ? categories.fashion 
-    : selectedType === 'decorations' 
-    ? categories.decorations 
-    : ['all', ...categories.fashion.slice(1), ...categories.decorations.slice(1)];
+  // Build available categories list - combine mock categories with database categories
+  const availableCategories = ['all'];
+  
+  if (selectedType === 'all') {
+    // Show all categories from both mock data and database
+    availableCategories.push(...categories.fashion.slice(1), ...categories.decorations.slice(1));
+    if (dbCategories.length > 0) {
+      dbCategories.forEach(cat => {
+        if (!availableCategories.includes(cat.name.toLowerCase())) {
+          availableCategories.push(cat.name);
+        }
+      });
+    }
+  } else if (selectedType === 'fashion') {
+    availableCategories.push(...categories.fashion.slice(1));
+  } else if (selectedType === 'decorations') {
+    availableCategories.push(...categories.decorations.slice(1));
+  } else {
+    // For database categories, show all
+    if (dbCategories.length > 0) {
+      availableCategories.push(...dbCategories.map(cat => cat.name));
+    }
+  }
 
   // Filter products
   const filteredProducts = allProducts.filter((product) => {
@@ -172,8 +209,25 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
                   Product Type
                 </label>
                 <div className="flex flex-wrap gap-2">
+                  <motion.button
+                    onClick={() => {
+                      setSelectedType('all');
+                      setSelectedCategory('all');
+                    }}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className={`px-4 py-2 rounded-full capitalize transition-colors ${
+                      selectedType === 'all'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-secondary text-foreground hover:bg-accent'
+                    }`}
+                    style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                  >
+                    All Products
+                  </motion.button>
+                  
+                  {/* Mock categories */}
                   {[
-                    { value: 'all', label: 'All Products' },
                     { value: 'decorations', label: 'Decorations' },
                     { value: 'furniture', label: 'Furniture' },
                     { value: 'fashion', label: 'Fashion' },
@@ -184,7 +238,7 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
                       key={type.value}
                       onClick={() => {
                         setSelectedType(type.value);
-                        setSelectedCategory('all'); // Reset category when type changes
+                        setSelectedCategory('all');
                       }}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
@@ -196,6 +250,27 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
                       style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                     >
                       {type.label}
+                    </motion.button>
+                  ))}
+                  
+                  {/* Database categories */}
+                  {dbCategories.map((cat) => (
+                    <motion.button
+                      key={cat.slug}
+                      onClick={() => {
+                        setSelectedType(cat.slug);
+                        setSelectedCategory('all');
+                      }}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      className={`px-4 py-2 rounded-full capitalize transition-colors ${
+                        selectedType === cat.slug
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-secondary text-foreground hover:bg-accent'
+                      }`}
+                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                    >
+                      {cat.name}
                     </motion.button>
                   ))}
                 </div>

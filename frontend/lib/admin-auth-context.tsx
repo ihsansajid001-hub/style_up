@@ -25,78 +25,83 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   // Load admin from localStorage on mount
   useEffect(() => {
-    const storedAdmin = localStorage.getItem('styleup_admin');
-    if (storedAdmin) {
+    const storedAuth = localStorage.getItem('styleup_admin_auth');
+    if (storedAuth) {
       try {
-        setAdmin(JSON.parse(storedAdmin));
+        const { admin: storedAdmin, token, expiresAt } = JSON.parse(storedAuth);
+        
+        // Check if token is expired
+        if (expiresAt && Date.now() < expiresAt) {
+          setAdmin(storedAdmin);
+        } else {
+          // Token expired, clear storage
+          localStorage.removeItem('styleup_admin_auth');
+        }
       } catch (error) {
-        console.error('Failed to parse stored admin:', error);
-        localStorage.removeItem('styleup_admin');
+        console.error('Failed to parse stored admin auth:', error);
+        localStorage.removeItem('styleup_admin_auth');
       }
-    }
-
-    // Initialize demo admin if they don't exist OR if there's corruption
-    const storedAdmins = localStorage.getItem('styleup_admins');
-    let admins = [];
-    
-    try {
-      admins = storedAdmins ? JSON.parse(storedAdmins) : [];
-    } catch (error) {
-      console.error('Corrupted admins data, resetting...', error);
-      admins = [];
-    }
-
-    // Check if demo admin exists
-    const hasDemoAdmin = admins.some((a: any) => a.email === 'admin@styleup.com');
-
-    if (!hasDemoAdmin) {
-      // Add demo admin
-      admins.push({
-        id: 'admin_1',
-        email: 'admin@styleup.com',
-        password: 'admin123',
-        name: 'Admin User',
-        role: 'super_admin',
-        createdAt: new Date().toISOString()
-      });
-      localStorage.setItem('styleup_admins', JSON.stringify(admins));
-      console.log('Demo admin initialized successfully');
     }
   }, []);
 
   // Save admin to localStorage whenever it changes
   useEffect(() => {
-    if (admin) {
-      localStorage.setItem('styleup_admin', JSON.stringify(admin));
-    } else {
-      localStorage.removeItem('styleup_admin');
-    }
+    // Admin auth is now saved in adminSignIn, not here
+    // This prevents overwriting the token
   }, [admin]);
 
   const adminSignIn = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
-    // Mock admin authentication - in production, this would call your PHP backend
-    const storedAdmins = localStorage.getItem('styleup_admins');
-    const admins = storedAdmins ? JSON.parse(storedAdmins) : [];
-    
-    const foundAdmin = admins.find((a: any) => a.email === email && a.password === password);
-    
-    if (foundAdmin) {
-      const { password: _, ...adminWithoutPassword } = foundAdmin;
-      setAdmin(adminWithoutPassword);
-      
-      // Log the admin login activity
-      logActivity({
-        userId: adminWithoutPassword.id,
-        userName: adminWithoutPassword.name,
-        userEmail: adminWithoutPassword.email,
-        accountType: 'admin',
-        action: 'login',
-        details: `Admin login from ${navigator.userAgent.substring(0, 50)}...`
+    try {
+      // Call the real backend API
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/admin/login.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
       });
-      
-      return { success: true };
-    } else {
-      return { success: false, error: 'Invalid admin credentials' };
+
+      const data = await response.json();
+
+      if (data.success && data.data) {
+        const adminData = data.data.admin;
+        const token = data.data.token;
+
+        // Store admin data and token
+        const admin: Admin = {
+          id: adminData.admin_id.toString(),
+          email: adminData.email,
+          name: adminData.name || adminData.email.split('@')[0],
+          role: 'admin',
+          createdAt: adminData.created_at || new Date().toISOString()
+        };
+
+        setAdmin(admin);
+
+        // Store token and admin data in localStorage
+        localStorage.setItem('styleup_admin_auth', JSON.stringify({
+          admin,
+          token,
+          expiresAt: Date.now() + (24 * 60 * 60 * 1000) // 24 hours
+        }));
+
+        // Log the admin login activity
+        logActivity({
+          userId: admin.id,
+          userName: admin.name,
+          userEmail: admin.email,
+          accountType: 'admin',
+          action: 'login',
+          details: `Admin login from ${navigator.userAgent.substring(0, 50)}...`
+        });
+
+        return { success: true };
+      } else {
+        return { success: false, error: data.message || 'Invalid admin credentials' };
+      }
+    } catch (error) {
+      console.error('Admin login error:', error);
+      return { success: false, error: 'Failed to connect to server' };
     }
   };
 
@@ -113,6 +118,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       });
     }
     setAdmin(null);
+    localStorage.removeItem('styleup_admin_auth');
   };
 
   const updateAdminPassword = async (currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {

@@ -21,7 +21,7 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    // Get all products with category and supplier info
+    // Get only approved products (products that appear on frontend)
     $query = "
         SELECT 
             p.product_id,
@@ -41,6 +41,7 @@ try {
         FROM products p
         LEFT JOIN category c ON p.category_id = c.category_id
         LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
+        WHERE p.approval_status = 'approved'
         ORDER BY p.created_at DESC
     ";
     

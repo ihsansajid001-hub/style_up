@@ -1,48 +1,113 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Eye, Store, Package, DollarSign, Mail, Phone, MapPin, Calendar, Edit, Trash2, User, Star } from 'lucide-react';
+import { Search, Eye, Store, Package, DollarSign, Mail, Phone, MapPin, Calendar, Edit, Trash2, User, Star, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { getSuppliers, updateSupplier, deleteSupplier, type Supplier } from '../../lib/data-store';
+import { getAllSuppliers, createSupplier, updateSupplier, deleteSupplier } from '../../lib/admin-api-service';
+
+interface Supplier {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  phone?: string;
+  status: string;
+  approvalStatus: string;
+  totalProducts: number;
+  totalEarnings: number;
+  joinedAt: string;
+  approvedAt?: string;
+  profilePicture?: string;
+}
 
 export function SupplierManagement() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [viewingSupplier, setViewingSupplier] = useState<Supplier | null>(null);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    businessName: '',
+    email: '',
+    password: '',
+    phone: ''
+  });
 
-  // Get real suppliers from data-store
-  const allSuppliers = getSuppliers();
+  // Load suppliers from backend API
+  const loadSuppliers = async () => {
+    setLoading(true);
+    try {
+      const data = await getAllSuppliers();
+      setSuppliers(data);
+      console.log('✅ Suppliers loaded from database:', data.length, 'suppliers');
+    } catch (error: any) {
+      console.error('❌ Error loading suppliers:', error);
+      toast.error(error.message || 'Failed to load suppliers from database');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const filteredSuppliers = allSuppliers.filter(supplier => {
+  // Load suppliers on mount
+  useEffect(() => {
+    loadSuppliers();
+  }, []);
+
+  const filteredSuppliers = suppliers.filter(supplier => {
     const matchesSearch = supplier.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                          supplier.email.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = filterStatus === 'all' || supplier.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
 
-  const handleDeleteSupplier = (supplierId: string) => {
-    if (confirm('Are you sure you want to delete this supplier? This will also affect their products.')) {
-      deleteSupplier(supplierId);
-      setRefreshKey(prev => prev + 1);
-      toast.success('Supplier deleted successfully!');
-      setViewingSupplier(null);
+  const handleAddSupplier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await createSupplier(formData);
+      await loadSuppliers();
+      toast.success('Supplier added successfully! They can now login.');
+      setShowAddModal(false);
+      setFormData({ businessName: '', email: '', password: '', phone: '' });
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to add supplier');
     }
   };
 
-  const handleEditSupplier = (updatedSupplier: Supplier) => {
-    updateSupplier(updatedSupplier.id, updatedSupplier);
-    setRefreshKey(prev => prev + 1);
-    toast.success('Supplier updated successfully!');
-    setEditingSupplier(null);
+  const handleDeleteSupplier = async (supplierId: string) => {
+    if (confirm('Are you sure you want to delete this supplier? This will also delete their user account and products.')) {
+      try {
+        await deleteSupplier(supplierId);
+        await loadSuppliers();
+        toast.success('Supplier deleted successfully!');
+        setViewingSupplier(null);
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to delete supplier');
+      }
+    }
   };
 
-  const handleToggleStatus = (supplierId: string, currentStatus: 'active' | 'inactive') => {
-    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
-    updateSupplier(supplierId, { status: newStatus });
-    setRefreshKey(prev => prev + 1);
-    toast.success(`Supplier ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully!`);
-    setViewingSupplier(null);
+  const handleEditSupplier = async (updatedSupplier: Supplier) => {
+    try {
+      await updateSupplier(updatedSupplier.id, updatedSupplier);
+      await loadSuppliers();
+      toast.success('Supplier updated successfully!');
+      setEditingSupplier(null);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update supplier');
+    }
+  };
+
+  const handleToggleStatus = async (supplierId: string, currentStatus: string) => {
+    try {
+      const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+      await updateSupplier(supplierId, { status: newStatus });
+      await loadSuppliers();
+      toast.success(`Supplier ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully!`);
+      setViewingSupplier(null);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update supplier status');
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -86,16 +151,28 @@ export function SupplierManagement() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-card rounded-lg p-4 border border-border">
           <p className="text-sm text-muted-foreground mb-1">Total Suppliers</p>
-          <p className="text-2xl font-semibold text-foreground">{allSuppliers.length}</p>
+          <p className="text-2xl font-semibold text-foreground">{suppliers.length}</p>
         </div>
         <div className="bg-card rounded-lg p-4 border border-border">
           <p className="text-sm text-muted-foreground mb-1">Active</p>
-          <p className="text-2xl font-semibold text-green-600">{allSuppliers.filter(s => s.status === 'active').length}</p>
+          <p className="text-2xl font-semibold text-green-600">{suppliers.filter(s => s.status === 'active').length}</p>
         </div>
         <div className="bg-card rounded-lg p-4 border border-border">
           <p className="text-sm text-muted-foreground mb-1">Inactive</p>
-          <p className="text-2xl font-semibold text-gray-600">{allSuppliers.filter(s => s.status === 'inactive').length}</p>
+          <p className="text-2xl font-semibold text-gray-600">{suppliers.filter(s => s.status === 'inactive').length}</p>
         </div>
+      </div>
+
+      {/* Add Supplier Button */}
+      <div className="flex justify-end">
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+          style={{ fontFamily: 'Cormorant Garamond, serif' }}
+        >
+          <Plus className="w-5 h-5" />
+          <span>Add Supplier</span>
+        </button>
       </div>
 
       {/* Suppliers Table */}
@@ -106,10 +183,10 @@ export function SupplierManagement() {
               <tr>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Supplier</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Contact</th>
-                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Location</th>
+                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Dates</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Products</th>
-                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Revenue</th>
-                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Rating</th>
+                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Earnings</th>
+                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>User ID</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Status</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Actions</th>
               </tr>
@@ -117,7 +194,7 @@ export function SupplierManagement() {
             <tbody className="divide-y divide-border">
               {filteredSuppliers.map((supplier) => (
                 <motion.tr
-                  key={supplier.id + refreshKey}
+                  key={supplier.id}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   className="hover:bg-secondary/30 transition-colors"
@@ -129,34 +206,34 @@ export function SupplierManagement() {
                       </div>
                       <div>
                         <p className="text-foreground font-medium">{supplier.name}</p>
-                        <p className="text-sm text-muted-foreground">{supplier.category}</p>
+                        <p className="text-sm text-muted-foreground">{supplier.approvalStatus}</p>
                       </div>
                     </div>
                   </td>
                   <td className="px-6 py-4">
                     <p className="text-foreground text-sm">{supplier.email}</p>
-                    <p className="text-sm text-muted-foreground">{supplier.phone}</p>
+                    <p className="text-sm text-muted-foreground">{supplier.phone || 'N/A'}</p>
                   </td>
                   <td className="px-6 py-4">
-                    <p className="text-foreground text-sm">{supplier.city}</p>
-                    <p className="text-sm text-muted-foreground">{supplier.country}</p>
+                    <p className="text-foreground text-sm">{supplier.joinedAt}</p>
+                    <p className="text-sm text-muted-foreground">{supplier.approvedAt || 'Pending'}</p>
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <Package className="w-4 h-4 text-muted-foreground" />
-                      <span className="text-foreground font-medium">{supplier.productsSupplied}</span>
+                      <span className="text-foreground font-medium">{supplier.totalProducts || 0}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <DollarSign className="w-4 h-4 text-green-600" />
-                      <span className="text-foreground font-medium">${supplier.totalRevenue.toLocaleString()}</span>
+                      <span className="text-foreground font-medium">${(supplier.totalEarnings || 0).toLocaleString()}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-1">
-                      <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                      <span className="text-foreground font-medium">{supplier.rating.toFixed(1)}</span>
+                      <User className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-foreground font-medium text-xs">{supplier.userId}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -235,7 +312,7 @@ export function SupplierManagement() {
                   </div>
                   <div className="flex-1">
                     <h4 className="text-xl text-foreground font-medium">{viewingSupplier.name}</h4>
-                    <p className="text-muted-foreground">{viewingSupplier.category}</p>
+                    <p className="text-muted-foreground">Approval: {viewingSupplier.approvalStatus}</p>
                     <span className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-medium border ${getStatusBadge(viewingSupplier.status)}`}>
                       {viewingSupplier.status.charAt(0).toUpperCase() + viewingSupplier.status.slice(1)}
                     </span>
@@ -255,46 +332,48 @@ export function SupplierManagement() {
                     <Phone className="w-5 h-5 text-primary mt-0.5" />
                     <div>
                       <p className="text-sm text-muted-foreground mb-1">Phone</p>
-                      <p className="text-foreground">{viewingSupplier.phone}</p>
+                      <p className="text-foreground">{viewingSupplier.phone || 'N/A'}</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3 p-3 rounded-lg bg-secondary/30">
-                    <MapPin className="w-5 h-5 text-primary mt-0.5" />
+                    <User className="w-5 h-5 text-primary mt-0.5" />
                     <div>
-                      <p className="text-sm text-muted-foreground mb-1">Address</p>
-                      <p className="text-foreground">{viewingSupplier.address}</p>
+                      <p className="text-sm text-muted-foreground mb-1">User ID</p>
+                      <p className="text-foreground">{viewingSupplier.userId}</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3 p-3 rounded-lg bg-secondary/30">
-                    <MapPin className="w-5 h-5 text-primary mt-0.5" />
+                    <Calendar className="w-5 h-5 text-primary mt-0.5" />
                     <div>
-                      <p className="text-sm text-muted-foreground mb-1">Location</p>
-                      <p className="text-foreground">{viewingSupplier.city}, {viewingSupplier.country}</p>
+                      <p className="text-sm text-muted-foreground mb-1">Joined</p>
+                      <p className="text-foreground">{viewingSupplier.joinedAt}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3 p-3 rounded-lg bg-secondary/30">
+                    <Calendar className="w-5 h-5 text-primary mt-0.5" />
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-1">Approved</p>
+                      <p className="text-foreground">{viewingSupplier.approvedAt || 'Pending'}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Business Stats */}
-                <div className="grid grid-cols-4 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                   <div className="p-4 rounded-lg bg-secondary/30 text-center">
                     <Package className="w-6 h-6 text-primary mx-auto mb-2" />
-                    <p className="text-2xl font-semibold text-foreground">{viewingSupplier.productsSupplied}</p>
+                    <p className="text-2xl font-semibold text-foreground">{viewingSupplier.totalProducts || 0}</p>
                     <p className="text-sm text-muted-foreground">Products</p>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/30 text-center">
                     <DollarSign className="w-6 h-6 text-green-600 mx-auto mb-2" />
-                    <p className="text-2xl font-semibold text-foreground">${viewingSupplier.totalRevenue.toLocaleString()}</p>
-                    <p className="text-sm text-muted-foreground">Revenue</p>
+                    <p className="text-2xl font-semibold text-foreground">${(viewingSupplier.totalEarnings || 0).toLocaleString()}</p>
+                    <p className="text-sm text-muted-foreground">Earnings</p>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/30 text-center">
-                    <Star className="w-6 h-6 text-yellow-500 mx-auto mb-2 fill-yellow-500" />
-                    <p className="text-2xl font-semibold text-foreground">{viewingSupplier.rating.toFixed(1)}</p>
-                    <p className="text-sm text-muted-foreground">Rating</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-secondary/30 text-center">
-                    <Calendar className="w-6 h-6 text-blue-600 mx-auto mb-2" />
-                    <p className="text-lg font-semibold text-foreground">{viewingSupplier.joinDate}</p>
-                    <p className="text-sm text-muted-foreground">Joined</p>
+                    <User className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+                    <p className="text-lg font-semibold text-foreground">{viewingSupplier.approvalStatus}</p>
+                    <p className="text-sm text-muted-foreground">Approval</p>
                   </div>
                 </div>
               </div>
@@ -361,20 +440,6 @@ export function SupplierManagement() {
                     />
                   </div>
 
-                  {/* Category */}
-                  <div>
-                    <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Category
-                    </label>
-                    <input
-                      type="text"
-                      value={editingSupplier.category}
-                      onChange={(e) => setEditingSupplier({ ...editingSupplier, category: e.target.value })}
-                      className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
-                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                    />
-                  </div>
-
                   {/* Email */}
                   <div>
                     <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
@@ -396,70 +461,28 @@ export function SupplierManagement() {
                     </label>
                     <input
                       type="tel"
-                      value={editingSupplier.phone}
+                      value={editingSupplier.phone || ''}
                       onChange={(e) => setEditingSupplier({ ...editingSupplier, phone: e.target.value })}
                       className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     />
                   </div>
 
-                  {/* City */}
+                  {/* Status */}
                   <div>
                     <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      City
+                      Status
                     </label>
-                    <input
-                      type="text"
-                      value={editingSupplier.city}
-                      onChange={(e) => setEditingSupplier({ ...editingSupplier, city: e.target.value })}
+                    <select
+                      value={editingSupplier.status}
+                      onChange={(e) => setEditingSupplier({ ...editingSupplier, status: e.target.value as 'active' | 'inactive' })}
                       className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                    />
+                    >
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
                   </div>
-
-                  {/* Country */}
-                  <div>
-                    <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Country
-                    </label>
-                    <input
-                      type="text"
-                      value={editingSupplier.country}
-                      onChange={(e) => setEditingSupplier({ ...editingSupplier, country: e.target.value })}
-                      className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
-                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                    />
-                  </div>
-                </div>
-
-                {/* Address */}
-                <div>
-                  <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    Address
-                  </label>
-                  <input
-                    type="text"
-                    value={editingSupplier.address}
-                    onChange={(e) => setEditingSupplier({ ...editingSupplier, address: e.target.value })}
-                    className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
-                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                  />
-                </div>
-
-                {/* Status */}
-                <div>
-                  <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    Status
-                  </label>
-                  <select
-                    value={editingSupplier.status}
-                    onChange={(e) => setEditingSupplier({ ...editingSupplier, status: e.target.value as 'active' | 'inactive' })}
-                    className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
-                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
                 </div>
               </div>
 
@@ -480,6 +503,112 @@ export function SupplierManagement() {
                   Save Changes
                 </button>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Add Supplier Modal */}
+      <AnimatePresence>
+        {showAddModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-card rounded-xl border border-border max-w-md w-full max-h-[90vh] overflow-y-auto"
+            >
+              <div className="p-6 border-b border-border flex items-center justify-between">
+                <h3 className="text-2xl text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                  Add New Supplier
+                </h3>
+                <button
+                  onClick={() => setShowAddModal(false)}
+                  className="p-2 hover:bg-secondary rounded-full transition-colors"
+                >
+                  <X className="w-5 h-5 text-muted-foreground" />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddSupplier} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    Business Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.businessName}
+                    onChange={(e) => setFormData({ ...formData, businessName: e.target.value })}
+                    className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="Enter business name"
+                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="supplier@example.com"
+                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    Password *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="Enter password"
+                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">Supplier will use this to login</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    Phone
+                  </label>
+                  <input
+                    type="tel"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="+1234567890"
+                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                  />
+                </div>
+
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddModal(false)}
+                    className="px-6 py-2 bg-secondary text-foreground rounded-lg hover:bg-secondary/80 transition-colors"
+                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                  >
+                    Add Supplier
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </div>
         )}

@@ -1,6 +1,5 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { logActivity } from './activity-logger';
-import { addUser as addUserToDataStore, addSupplier, getSuppliers, syncSupplierStats } from './data-store';
 import { notifyUserRegistered } from './notification-service';
 
 export interface User {
@@ -34,192 +33,180 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Load user from localStorage on mount
   useEffect(() => {
-    const storedUser = localStorage.getItem('styleup_user');
-    if (storedUser) {
+    const storedAuth = localStorage.getItem('styleup_user_auth');
+    if (storedAuth) {
       try {
-        setUser(JSON.parse(storedUser));
+        const { user: storedUser, token, expiresAt } = JSON.parse(storedAuth);
+        
+        // Check if token is expired
+        if (expiresAt && Date.now() < expiresAt) {
+          setUser(storedUser);
+        } else {
+          // Token expired, clear storage
+          localStorage.removeItem('styleup_user_auth');
+        }
       } catch (error) {
-        console.error('Failed to parse stored user:', error);
-        localStorage.removeItem('styleup_user');
+        console.error('Failed to parse stored user auth:', error);
+        localStorage.removeItem('styleup_user_auth');
       }
-    }
-
-    // Initialize demo users on mount
-    const storedUsers = localStorage.getItem('styleup_users');
-    let users = [];
-    
-    try {
-      users = storedUsers ? JSON.parse(storedUsers) : [];
-    } catch (error) {
-      console.error('Corrupted users data, resetting...', error);
-      users = [];
-    }
-
-    // Check if demo users exist
-    const hasDemoUser = users.some((u: any) => u.email === 'user@styleup.com');
-    const hasDemoSupplier = users.some((u: any) => u.email === 'supplier@styleup.com');
-
-    if (!hasDemoUser || !hasDemoSupplier) {
-      // Add missing demo users
-      if (!hasDemoUser) {
-        users.push({
-          id: '1',
-          email: 'user@styleup.com',
-          password: 'password123',
-          name: 'Demo User',
-          createdAt: new Date().toISOString(),
-          accountType: 'user',
-          status: 'active'
-        });
-      }
-      if (!hasDemoSupplier) {
-        users.push({
-          id: '2',
-          email: 'supplier@styleup.com',
-          password: 'password123',
-          name: 'Demo Supplier',
-          createdAt: new Date().toISOString(),
-          accountType: 'supplier',
-          status: 'active'
-        });
-      }
-      localStorage.setItem('styleup_users', JSON.stringify(users));
-      console.log('Demo accounts initialized successfully');
     }
   }, []);
 
-  // Save user to localStorage whenever it changes
+  // User auth is now saved in signIn, not here
   useEffect(() => {
-    if (user) {
-      localStorage.setItem('styleup_user', JSON.stringify(user));
-    } else {
-      localStorage.removeItem('styleup_user');
-    }
+    // This prevents overwriting the token
   }, [user]);
 
   const signIn = async (email: string, password: string): Promise<{ success: boolean; error?: string; user?: User }> => {
-    // Mock authentication - in production, this would call your PHP backend
-    const storedUsers = localStorage.getItem('styleup_users');
-    const users = storedUsers ? JSON.parse(storedUsers) : [];
-    
-    console.log('SignIn attempt:', { email, totalUsers: users.length });
-    
-    // Check if email exists
-    const userWithEmail = users.find((u: any) => u.email === email);
-    
-    if (!userWithEmail) {
-      console.log('Email not found:', email);
-      return { success: false, error: 'This email is not registered. Please sign up first.' };
-    }
-    
-    console.log('Email found, checking password...');
-    
-    // Check if password matches
-    const foundUser = users.find((u: any) => u.email === email && u.password === password);
-    
-    if (foundUser) {
-      console.log('Password correct, logging in user:', foundUser.name);
-      const { password: _, ...userWithoutPassword } = foundUser;
-      setUser(userWithoutPassword);
+    try {
+      console.log('🔵 SignIn attempt:', email);
       
-      // Log the login activity
-      logActivity({
-        userId: userWithoutPassword.id,
-        userName: userWithoutPassword.name,
-        userEmail: userWithoutPassword.email,
-        accountType: userWithoutPassword.accountType,
-        action: 'login',
-        details: `Successful login from ${navigator.userAgent.substring(0, 50)}...`
+      // Call the real backend API
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/login.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
       });
-      
-      return { success: true, user: userWithoutPassword };
-    } else {
-      console.log('Password incorrect');
-      return { success: false, error: 'Incorrect password. Please try again.' };
+
+      const data = await response.json();
+      console.log('🔵 Backend response:', data);
+
+      if (data.success && data.data) {
+        const userData = data.data.user;
+        const token = data.data.token;
+
+        // Determine account type from role
+        const accountType = userData.role === 'SUPPLIER' ? 'supplier' : 'user';
+        
+        // Format user data
+        const user: User = {
+          id: userData.user_id.toString(),
+          email: userData.email,
+          name: userData.customer_name || userData.business_name || userData.email.split('@')[0],
+          phone: userData.phone || userData.contact,
+          accountType: accountType,
+          status: userData.status?.toLowerCase() as 'active' | 'inactive',
+          createdAt: userData.created_at || new Date().toISOString()
+        };
+
+        setUser(user);
+
+        // Store token and user data in localStorage
+        localStorage.setItem('styleup_user_auth', JSON.stringify({
+          user,
+          token,
+          expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 days
+        }));
+
+        // Log the login activity
+        logActivity({
+          userId: user.id,
+          userName: user.name,
+          userEmail: user.email,
+          accountType: user.accountType,
+          action: 'login',
+          details: `Successful login from ${navigator.userAgent.substring(0, 50)}...`
+        });
+
+        console.log('✅ Login successful:', user.name);
+        return { success: true, user };
+      } else {
+        console.log('❌ Login failed:', data.message);
+        return { success: false, error: data.message || 'Invalid credentials' };
+      }
+    } catch (error) {
+      console.error('💥 Login error:', error);
+      return { success: false, error: 'Failed to connect to server' };
     }
   };
 
   const signUp = async (email: string, password: string, name: string, accountType: 'user' | 'supplier'): Promise<{ success: boolean; error?: string }> => {
-    // Mock registration - in production, this would call your PHP backend
-    const storedUsers = localStorage.getItem('styleup_users');
-    const users = storedUsers ? JSON.parse(storedUsers) : [];
-    
-    // Check if user already exists
-    if (users.find((u: any) => u.email === email)) {
-      return { success: false, error: 'Email already registered' };
-    }
-    
-    // Create new user
-    const newUser = {
-      id: Date.now().toString(),
-      email,
-      password, // In production, never store plain passwords!
-      name,
-      createdAt: new Date().toISOString(),
-      accountType,
-      status: 'active'
-    };
-    
-    users.push(newUser);
-    localStorage.setItem('styleup_users', JSON.stringify(users));
-    
-    // Dispatch custom event for real-time updates
-    window.dispatchEvent(new CustomEvent('userRegistered', { detail: newUser }));
-    
-    // Sign in the new user
-    const { password: _, ...userWithoutPassword } = newUser;
-    setUser(userWithoutPassword);
-    
-    // Sync with data-store for admin dashboard
-    addUserToDataStore({
-      id: userWithoutPassword.id,
-      name: userWithoutPassword.name,
-      email: userWithoutPassword.email,
-      role: accountType === 'supplier' ? 'supplier' : 'user',
-      status: 'active',
-      joinDate: new Date().toISOString().split('T')[0],
-      totalOrders: 0,
-      totalSpent: 0
-    });
-    
-    // If supplier, add to suppliers table
-    if (accountType === 'supplier') {
-      const suppliers = getSuppliers();
-      const supplierExists = suppliers.find(s => s.email === email);
+    try {
+      console.log('🔵 SignUp attempt:', email, accountType);
       
-      if (!supplierExists) {
-        addSupplier({
-          id: 'sup_' + userWithoutPassword.id,
-          name: userWithoutPassword.name,
-          email: userWithoutPassword.email,
-          phone: userWithoutPassword.phone || '',
-          address: userWithoutPassword.address || '',
-          city: userWithoutPassword.city || '',
-          country: userWithoutPassword.country || '',
-          category: 'General',
-          status: 'active',
-          productsSupplied: 0,
-          totalRevenue: 0,
-          rating: 5.0,
-          joinDate: new Date().toISOString().split('T')[0]
-        });
+      // Split name into first and last name
+      const nameParts = name.trim().split(' ');
+      const firstName = nameParts[0] || name;
+      const lastName = nameParts.slice(1).join(' ') || nameParts[0];
+      
+      // Prepare registration data
+      const registrationData: any = {
+        email,
+        password,
+        first_name: firstName,
+        last_name: lastName,
+        role: accountType === 'supplier' ? 'SUPPLIER' : 'CUSTOMER'
+      };
+      
+      // If supplier, add business name
+      if (accountType === 'supplier') {
+        registrationData.business_name = name;
       }
+      
+      // Call the real backend API
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/register.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(registrationData),
+      });
+
+      const data = await response.json();
+      console.log('🔵 Backend registration response:', data);
+
+      if (data.success && data.data) {
+        const userData = data.data.user;
+        const token = data.data.token;
+
+        // Determine account type from role
+        const userAccountType = userData.role === 'SUPPLIER' ? 'supplier' : 'user';
+        
+        // Format user data
+        const user: User = {
+          id: userData.user_id.toString(),
+          email: userData.email,
+          name: userData.customer_name || userData.business_name || name,
+          phone: userData.phone || userData.contact,
+          accountType: userAccountType,
+          status: userData.status?.toLowerCase() as 'active' | 'inactive',
+          createdAt: userData.created_at || new Date().toISOString()
+        };
+
+        setUser(user);
+
+        // Store token and user data in localStorage
+        localStorage.setItem('styleup_user_auth', JSON.stringify({
+          user,
+          token,
+          expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 days
+        }));
+
+        // Log the registration activity
+        logActivity({
+          userId: user.id,
+          userName: user.name,
+          userEmail: user.email,
+          accountType: user.accountType,
+          action: 'register',
+          details: `New ${accountType} account created`
+        });
+
+        // Notify admins about new registration
+        notifyUserRegistered(user.name, accountType);
+
+        console.log('✅ Registration successful:', user.name);
+        return { success: true };
+      } else {
+        console.log('❌ Registration failed:', data.message);
+        return { success: false, error: data.message || 'Registration failed' };
+      }
+    } catch (error) {
+      console.error('💥 Registration error:', error);
+      return { success: false, error: 'Failed to connect to server' };
     }
-    
-    // Log the registration activity
-    logActivity({
-      userId: userWithoutPassword.id,
-      userName: userWithoutPassword.name,
-      userEmail: userWithoutPassword.email,
-      accountType: userWithoutPassword.accountType,
-      action: 'register',
-      details: `New ${accountType} account created`
-    });
-    
-    // Notify admins about new registration
-    notifyUserRegistered(userWithoutPassword.name, accountType);
-    
-    return { success: true };
   };
 
   const signOut = () => {
@@ -235,67 +222,108 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     }
     setUser(null);
+    localStorage.removeItem('styleup_user_auth');
   };
 
-  const updateProfile = (updates: Partial<User>) => {
-    if (user) {
-      const updatedUser = { ...user, ...updates };
-      setUser(updatedUser);
-      
-      // Update in users storage too
-      const storedUsers = localStorage.getItem('styleup_users');
-      const users = storedUsers ? JSON.parse(storedUsers) : [];
-      const updatedUsers = users.map((u: any) => 
-        u.id === user.id ? { ...u, ...updates } : u
-      );
-      localStorage.setItem('styleup_users', JSON.stringify(updatedUsers));
-      
-      // Log the profile update activity
-      logActivity({
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        accountType: user.accountType,
-        action: 'profile_update',
-        details: 'Profile information updated'
+  const updateProfile = async (updates: Partial<User>) => {
+    if (!user) {
+      return;
+    }
+
+    try {
+      // Get stored auth token
+      const storedAuth = localStorage.getItem('styleup_user_auth');
+      if (!storedAuth) {
+        return;
+      }
+
+      const { token } = JSON.parse(storedAuth);
+
+      // Call backend API to update profile
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/update-profile.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(updates),
       });
+
+      const data = await response.json();
+
+      if (data.success) {
+        // Update local user state
+        const updatedUser = { ...user, ...updates };
+        setUser(updatedUser);
+
+        // Update stored auth with new user data
+        const storedAuthData = JSON.parse(storedAuth);
+        storedAuthData.user = updatedUser;
+        localStorage.setItem('styleup_user_auth', JSON.stringify(storedAuthData));
+
+        // Log the profile update activity
+        logActivity({
+          userId: user.id,
+          userName: user.name,
+          userEmail: user.email,
+          accountType: user.accountType,
+          action: 'profile_update',
+          details: 'Profile information updated'
+        });
+      }
+    } catch (error) {
+      console.error('Profile update error:', error);
     }
   };
 
   const updatePassword = async (currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
-    if (user) {
-      const storedUsers = localStorage.getItem('styleup_users');
-      const users = storedUsers ? JSON.parse(storedUsers) : [];
-      
-      // Find the user
-      const foundUser = users.find((u: any) => u.id === user.id);
-      
-      if (!foundUser) {
-        return { success: false, error: 'User not found' };
-      }
-      
-      // Check if current password matches
-      if (foundUser.password !== currentPassword) {
-        return { success: false, error: 'Current password is incorrect' };
-      }
-      
-      // Update password
-      foundUser.password = newPassword;
-      localStorage.setItem('styleup_users', JSON.stringify(users));
-      
-      // Log the password update activity
-      logActivity({
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        accountType: user.accountType,
-        action: 'password_update',
-        details: 'Password updated'
-      });
-      
-      return { success: true };
+    if (!user) {
+      return { success: false, error: 'User not logged in' };
     }
-    return { success: false, error: 'User not logged in' };
+
+    try {
+      // Get stored auth token
+      const storedAuth = localStorage.getItem('styleup_user_auth');
+      if (!storedAuth) {
+        return { success: false, error: 'Authentication token not found' };
+      }
+
+      const { token } = JSON.parse(storedAuth);
+
+      // Call backend API to update password
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/update-password.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        // Log the password update activity
+        logActivity({
+          userId: user.id,
+          userName: user.name,
+          userEmail: user.email,
+          accountType: user.accountType,
+          action: 'password_update',
+          details: 'Password updated'
+        });
+
+        return { success: true };
+      } else {
+        return { success: false, error: data.message || 'Failed to update password' };
+      }
+    } catch (error) {
+      console.error('Password update error:', error);
+      return { success: false, error: 'Failed to connect to server' };
+    }
   };
 
   const value: AuthContextType = {

@@ -39,9 +39,29 @@ function AppContent() {
   const { admin } = useAdminAuth();
   const navigate = useNavigate();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [categories, setCategories] = useState<Array<{ slug: string }>>([]);
 
   const isSupplier = user?.accountType === 'supplier';
   const isAdmin = !!admin;
+
+  // Load categories for dynamic routing
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  const loadCategories = async () => {
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      const response = await fetch(`${apiUrl}/categories/get-all.php`);
+      const data = await response.json();
+      
+      if (data.success && data.data) {
+        setCategories(data.data);
+      }
+    } catch (error) {
+      console.error('Failed to load categories:', error);
+    }
+  };
 
   // Admin shortcut: Ctrl+Shift+A
   useEffect(() => {
@@ -104,7 +124,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {isAdmin ? (
+      {isAdmin && window.location.pathname.startsWith('/admin-dashboard') ? (
         <>
           <AdminDashboard onNavigate={handleNavigate} />
           <Toaster richColors position="top-right" />
@@ -134,6 +154,15 @@ function AppContent() {
               <Route path="/shop/fashion" element={<ShopPage initialCategory="fashion" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
               <Route path="/shop/accessories" element={<ShopPage initialCategory="accessories" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
               <Route path="/shop/paintings" element={<ShopPage initialCategory="paintings" onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
+              
+              {/* Dynamic category routes from database */}
+              {categories.map((cat) => (
+                <Route 
+                  key={cat.slug} 
+                  path={`/shop/${cat.slug}`} 
+                  element={<ShopPage initialCategory={cat.slug} onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} 
+                />
+              ))}
               <Route path="/fashion" element={<FashionPage onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
               <Route path="/decorations" element={<DecorationsPage onProductSelect={handleProductSelect} onNavigate={handleNavigate} />} />
               <Route path="/about" element={<AboutPage />} />
@@ -160,6 +189,7 @@ function AppContent() {
                   <Navigate to="/shop" />
                 )
               } />
+              <Route path="/product" element={<Navigate to="/shop" replace />} />
             </Routes>
           </main>
 

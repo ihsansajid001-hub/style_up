@@ -48,6 +48,38 @@ try {
         $supplierId = $supplier['supplier_id'] ?? null;
     }
     
+    // Handle image upload if base64 data is provided
+    $imageUrl = null;
+    if (!empty($data['image'])) {
+        // Check if it's a base64 image
+        if (strpos($data['image'], 'data:image') === 0) {
+            // Extract base64 data
+            preg_match('/^data:image\/(\w+);base64,(.+)$/', $data['image'], $matches);
+            if (count($matches) === 3) {
+                $imageType = $matches[1];
+                $imageData = base64_decode($matches[2]);
+                
+                // Generate unique filename
+                $filename = 'product_' . time() . '_' . uniqid() . '.' . $imageType;
+                $uploadDir = __DIR__ . '/../../../uploads/';
+                $filePath = $uploadDir . $filename;
+                
+                // Create uploads directory if it doesn't exist
+                if (!is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0755, true);
+                }
+                
+                // Save file
+                if (file_put_contents($filePath, $imageData)) {
+                    $imageUrl = 'http://localhost/styleup-api/uploads/' . $filename;
+                }
+            }
+        } else {
+            // It's already a URL
+            $imageUrl = $data['image'];
+        }
+    }
+    
     // Insert product
     $query = "
         INSERT INTO products (
@@ -77,19 +109,19 @@ try {
     
     $productId = $db->lastInsertId();
     
-    // Add product image if provided
-    if (!empty($data['image'])) {
+    // Add product image if we have a URL
+    if ($imageUrl) {
         $stmt = $db->prepare("
             INSERT INTO product_images (product_id, image_url, is_primary, display_order)
             VALUES (:product_id, :image_url, 1, 1)
         ");
         $stmt->execute([
             'product_id' => $productId,
-            'image_url' => $data['image']
+            'image_url' => $imageUrl
         ]);
     }
     
-    Response::success(['id' => $productId], 'Product created successfully');
+    Response::success(['id' => $productId, 'imageUrl' => $imageUrl], 'Product created successfully');
     
 } catch (Exception $e) {
     Response::error('Failed to create product: ' . $e->getMessage(), 500);

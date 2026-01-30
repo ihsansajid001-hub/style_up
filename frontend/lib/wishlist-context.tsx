@@ -1,57 +1,158 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useAuth } from './auth-context';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
 
 export interface WishlistItem {
   id: string;
   name: string;
   price: number;
+  compare_price?: number;
   image: string;
   category: string;
+  category_slug?: string;
+  slug?: string;
+  quantity?: number;
+  is_active?: boolean;
+  added_at?: string;
 }
 
 interface WishlistContextType {
   items: WishlistItem[];
-  addToWishlist: (item: WishlistItem) => void;
-  removeFromWishlist: (id: string) => void;
+  addToWishlist: (productId: string) => Promise<void>;
+  removeFromWishlist: (productId: string) => Promise<void>;
   isInWishlist: (id: string) => boolean;
   itemCount: number;
-  clearWishlist: () => void;
+  clearWishlist: () => Promise<void>;
+  loading: boolean;
+  refreshWishlist: () => Promise<void>;
 }
 
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<WishlistItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('wishlist');
-      return saved ? JSON.parse(saved) : [];
+  const [items, setItems] = useState<WishlistItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const { isAuthenticated, token } = useAuth();
+
+  // Fetch wishlist from backend
+  const fetchWishlist = async () => {
+    if (!isAuthenticated || !token) {
+      setItems([]);
+      return;
     }
-    return [];
-  });
 
-  useEffect(() => {
-    localStorage.setItem('wishlist', JSON.stringify(items));
-  }, [items]);
+    try {
+      setLoading(true);
+      const response = await fetch(`${API_URL}/wishlist/get-all.php`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
 
-  const addToWishlist = (item: WishlistItem) => {
-    setItems(prev => {
-      const exists = prev.find(i => i.id === item.id);
-      if (exists) {
-        return prev;
+      const data = await response.json();
+      
+      if (data.success && data.data.items) {
+        setItems(data.data.items);
       }
-      return [...prev, item];
-    });
+    } catch (error) {
+      console.error('Error fetching wishlist:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const removeFromWishlist = (id: string) => {
-    setItems(prev => prev.filter(item => item.id !== id));
+  // Load wishlist when user logs in
+  useEffect(() => {
+    fetchWishlist();
+  }, [isAuthenticated, token]);
+
+  const addToWishlist = async (productId: string) => {
+    if (!isAuthenticated || !token) {
+      throw new Error('Please login to add items to wishlist');
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/wishlist/add.php`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ product_id: productId })
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        await fetchWishlist(); // Refresh wishlist
+      } else {
+        throw new Error(data.message || 'Failed to add to wishlist');
+      }
+    } catch (error) {
+      console.error('Error adding to wishlist:', error);
+      throw error;
+    }
+  };
+
+  const removeFromWishlist = async (productId: string) => {
+    if (!isAuthenticated || !token) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/wishlist/remove.php`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ product_id: productId })
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        setItems(prev => prev.filter(item => item.id !== productId));
+      }
+    } catch (error) {
+      console.error('Error removing from wishlist:', error);
+      throw error;
+    }
   };
 
   const isInWishlist = (id: string) => {
     return items.some(item => item.id === id);
   };
 
-  const clearWishlist = () => {
-    setItems([]);
+  const clearWishlist = async () => {
+    if (!isAuthenticated || !token) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/wishlist/clear.php`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        setItems([]);
+      }
+    } catch (error) {
+      console.error('Error clearing wishlist:', error);
+      throw error;
+    }
+  };
+
+  const refreshWishlist = async () => {
+    await fetchWishlist();
   };
 
   const itemCount = items.length;
@@ -63,7 +164,9 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       removeFromWishlist,
       isInWishlist,
       itemCount,
-      clearWishlist
+      clearWishlist,
+      loading,
+      refreshWishlist
     }}>
       {children}
     </WishlistContext.Provider>

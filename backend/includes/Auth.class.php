@@ -6,8 +6,7 @@ class Auth {
     private $secretKey = 'styleup_secret_key_2024_change_in_production';
     
     public function __construct() {
-        $database = new Database();
-        $this->db = $database->getConnection();
+        $this->db = Database::getInstance()->getConnection();
     }
     
     /**
@@ -39,8 +38,9 @@ class Auth {
             
             $stmt = $this->db->prepare($sql);
             $hashedPassword = password_hash($data['password'], PASSWORD_DEFAULT);
+            $email = $data['email'];
             
-            $stmt->bindParam(':email', $data['email']);
+            $stmt->bindParam(':email', $email);
             $stmt->bindParam(':password', $hashedPassword);
             $stmt->bindParam(':role', $role);
             $stmt->execute();
@@ -50,13 +50,14 @@ class Auth {
             // Insert into customer or supplier table
             if ($role === 'CUSTOMER') {
                 $full_name = ($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '');
+                $phone = $data['phone'] ?? null;
                 $sql = "INSERT INTO customer (full_name, email, phone, user_id) 
                         VALUES (:full_name, :email, :phone, :user_id)";
                 
                 $stmt = $this->db->prepare($sql);
                 $stmt->bindParam(':full_name', $full_name);
-                $stmt->bindParam(':email', $data['email']);
-                $stmt->bindParam(':phone', $data['phone'] ?? null);
+                $stmt->bindParam(':email', $email);
+                $stmt->bindParam(':phone', $phone);
                 $stmt->bindParam(':user_id', $user_id);
                 $stmt->execute();
                 
@@ -69,6 +70,7 @@ class Auth {
                 
             } else if ($role === 'SUPPLIER') {
                 $business_name = $data['business_name'] ?? ($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '');
+                $contact = $data['phone'] ?? null;
                 $sql = "INSERT INTO supplier (business_name, contact, user_id, approval_status) 
                         VALUES (:business_name, :contact, :user_id, 'PENDING')";
                 

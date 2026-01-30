@@ -10,51 +10,93 @@ interface AddProductModalProps {
   existingProduct?: any;
 }
 
+interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  is_active: boolean;
+}
+
 export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: AddProductModalProps) {
   const [formData, setFormData] = useState({
     name: '',
-    category: 'Paintings',
+    category_id: '',
     price: '',
     stock: '',
     description: '',
-    status: 'active'
+    status: 'active',
+    hasDiscount: false,
+    discountPercentage: ''
   });
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+
+  // Fetch active categories from backend
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+        const response = await fetch(`${API_BASE_URL}/categories/get-all.php`);
+        const data = await response.json();
+        
+        if (data.success && data.data) {
+          setCategories(data.data.filter((cat: Category) => cat.is_active));
+          // Set first category as default if available
+          if (data.data.length > 0 && !formData.category_id) {
+            setFormData(prev => ({ ...prev, category_id: data.data[0].id.toString() }));
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch categories:', error);
+        toast.error('Failed to load categories');
+      } finally {
+        setLoadingCategories(false);
+      }
+    };
+
+    if (isOpen) {
+      fetchCategories();
+    }
+  }, [isOpen]);
 
   // Pre-fill form when editing existing product
   useEffect(() => {
     if (existingProduct) {
       setFormData({
         name: existingProduct.name || '',
-        category: existingProduct.category || 'Paintings',
+        category_id: existingProduct.category_id || '',
         price: existingProduct.price || '',
-        stock: existingProduct.stock || '',
+        stock: existingProduct.stock || existingProduct.quantity || '',
         description: existingProduct.description || '',
-        status: existingProduct.status || 'active'
+        status: existingProduct.status || 'active',
+        hasDiscount: existingProduct.hasDiscount || false,
+        discountPercentage: existingProduct.discountPercentage || ''
       });
-      setImagePreview(existingProduct.image || null);
+      setImagePreview(existingProduct.image || existingProduct.main_image || null);
       setSelectedColors(existingProduct.availableColors || []);
       setSelectedSizes(existingProduct.availableSizes || []);
     } else {
       // Reset form for new product
       setFormData({
         name: '',
-        category: 'Paintings',
+        category_id: categories.length > 0 ? categories[0].id.toString() : '',
         price: '',
         stock: '',
         description: '',
-        status: 'active'
+        status: 'active',
+        hasDiscount: false,
+        discountPercentage: ''
       });
       setImagePreview(null);
       setSelectedColors([]);
       setSelectedSizes([]);
     }
-  }, [existingProduct]);
+  }, [existingProduct, categories]);
 
-  const categories = ['Paintings', 'Decorations', 'Furniture', 'Accessories', 'Fashion'];
   const availableColors = ['Black', 'White', 'Red', 'Blue', 'Green', 'Yellow', 'Pink', 'Purple', 'Orange', 'Brown', 'Gray', 'Beige'];
   const availableSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'One Size'];
 
@@ -79,18 +121,29 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.name || !formData.price || !formData.stock) {
+    if (!formData.name || !formData.price || !formData.stock || !formData.category_id) {
       toast.error('Please fill in all required fields');
       return;
+    }
+
+    // Validate discount percentage if discount is enabled
+    if (formData.hasDiscount) {
+      const discount = parseFloat(formData.discountPercentage);
+      if (isNaN(discount) || discount <= 0 || discount > 100) {
+        toast.error('Please enter a valid discount percentage (1-100)');
+        return;
+      }
     }
 
     const productData = {
       ...formData,
       id: existingProduct?.id || Date.now().toString(),
       image: imagePreview,
+      quantity: parseInt(formData.stock),
       sales: existingProduct?.sales || 0,
       availableColors: selectedColors,
-      availableSizes: selectedSizes
+      availableSizes: selectedSizes,
+      discountPercentage: formData.hasDiscount ? parseFloat(formData.discountPercentage) : null
     };
 
     onSave(productData);
@@ -148,7 +201,14 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
                 <div className="flex items-center space-x-4">
                   {imagePreview ? (
                     <div className="relative w-32 h-32 rounded-lg overflow-hidden border-2 border-border">
-                      <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                      <img 
+                        src={imagePreview} 
+                        alt="Preview" 
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
                       <button
                         type="button"
                         onClick={() => setImagePreview(null)}
@@ -203,25 +263,35 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label
-                    htmlFor="category"
+                    htmlFor="category_id"
                     className="block text-sm text-foreground"
                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                   >
                     Category *
                   </label>
                   <select
-                    id="category"
-                    name="category"
-                    value={formData.category}
+                    id="category_id"
+                    name="category_id"
+                    value={formData.category_id}
                     onChange={handleChange}
                     className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     required
+                    disabled={loadingCategories}
                   >
-                    {categories.map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
+                    {loadingCategories ? (
+                      <option>Loading categories...</option>
+                    ) : categories.length === 0 ? (
+                      <option>No active categories available</option>
+                    ) : (
+                      categories.map(cat => (
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      ))
+                    )}
                   </select>
+                  <p className="text-xs text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    Only active categories added by admin are shown
+                  </p>
                 </div>
 
                 <div className="space-y-2">
@@ -314,6 +384,62 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
                   className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 />
+              </div>
+
+              {/* Discount Section */}
+              <div className="space-y-3 p-4 rounded-lg bg-secondary/50 border border-border">
+                <div className="flex items-center space-x-3">
+                  <input
+                    type="checkbox"
+                    id="hasDiscount"
+                    name="hasDiscount"
+                    checked={formData.hasDiscount}
+                    onChange={(e) => setFormData(prev => ({ 
+                      ...prev, 
+                      hasDiscount: e.target.checked,
+                      discountPercentage: e.target.checked ? prev.discountPercentage : ''
+                    }))}
+                    className="w-4 h-4 rounded border-border text-primary focus:ring-2 focus:ring-primary"
+                  />
+                  <label
+                    htmlFor="hasDiscount"
+                    className="text-sm text-foreground cursor-pointer"
+                    style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                  >
+                    This product has a discount
+                  </label>
+                </div>
+
+                {formData.hasDiscount && (
+                  <div className="space-y-2 pl-7">
+                    <label
+                      htmlFor="discountPercentage"
+                      className="block text-sm text-foreground"
+                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                    >
+                      Discount Percentage (%) *
+                    </label>
+                    <input
+                      type="number"
+                      id="discountPercentage"
+                      name="discountPercentage"
+                      value={formData.discountPercentage}
+                      onChange={handleChange}
+                      placeholder="e.g., 20"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      className="w-full px-4 py-2 rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                      required={formData.hasDiscount}
+                    />
+                    {formData.price && formData.discountPercentage && (
+                      <p className="text-xs text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                        Final price: ${(parseFloat(formData.price) * (1 - parseFloat(formData.discountPercentage) / 100)).toFixed(2)}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Available Colors */}

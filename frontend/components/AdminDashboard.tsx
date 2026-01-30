@@ -20,6 +20,7 @@ import { ActivityLogs } from './admin/ActivityLogs';
 import { TrashManagement } from './admin/TrashManagement';
 import { AdminNotifications } from './admin/AdminNotifications';
 import { PendingApproval } from './admin/PendingApproval';
+import { CategoryManagement } from './admin/CategoryManagement';
 
 interface AdminDashboardProps {
   onNavigate: (page: string) => void;
@@ -28,7 +29,7 @@ interface AdminDashboardProps {
 export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
   const { admin, adminSignOut, updateAdminPassword, updateAdminProfile } = useAdminAuth();
   const { theme, toggleTheme } = useTheme();
-  const [activeView, setActiveView] = useState<'overview' | 'users' | 'suppliers' | 'products' | 'orders' | 'analytics' | 'activity-logs' | 'trash' | 'notifications' | 'pending-approval'>('overview');
+  const [activeView, setActiveView] = useState<'overview' | 'users' | 'suppliers' | 'products' | 'orders' | 'analytics' | 'activity-logs' | 'trash' | 'notifications' | 'pending-approval' | 'categories'>('overview');
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [profileData, setProfileData] = useState({
@@ -301,7 +302,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
               style={{ fontFamily: 'Cormorant Garamond, serif' }}
             >
               <Users className="w-5 h-5" />
-              <span>Users</span>
+              <span>Customers</span>
             </button>
 
             <button
@@ -409,6 +410,19 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
             </button>
 
             <button
+              onClick={() => setActiveView('categories')}
+              className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-all ${
+                activeView === 'categories'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+              }`}
+              style={{ fontFamily: 'Cormorant Garamond, serif' }}
+            >
+              <Package className="w-5 h-5" />
+              <span>Categories</span>
+            </button>
+
+            <button
               onClick={handleSignOut}
               className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-all"
               style={{ fontFamily: 'Cormorant Garamond, serif' }}
@@ -429,7 +443,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                 style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
               >
                 {activeView === 'overview' && 'Dashboard Overview'}
-                {activeView === 'users' && 'User Management'}
+                {activeView === 'users' && 'Customer Management'}
                 {activeView === 'suppliers' && 'Supplier Management'}
                 {activeView === 'products' && 'Product Management'}
                 {activeView === 'orders' && 'Order Management'}
@@ -438,6 +452,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                 {activeView === 'trash' && 'Trash Management'}
                 {activeView === 'notifications' && 'Notifications'}
                 {activeView === 'pending-approval' && 'Pending Approval'}
+                {activeView === 'categories' && 'Category Management'}
               </h2>
               <p 
                 className="text-muted-foreground"
@@ -453,6 +468,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                 {activeView === 'trash' && 'Manage deleted items'}
                 {activeView === 'notifications' && 'Manage and view notifications'}
                 {activeView === 'pending-approval' && 'Manage pending approvals'}
+                {activeView === 'categories' && 'Manage product categories that appear in navigation'}
               </p>
             </div>
 
@@ -479,7 +495,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                       {stats.totalUsers.toLocaleString()}
                     </h3>
                     <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Total Users
+                      Total Customers
                     </p>
                   </motion.div>
 
@@ -597,14 +613,14 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
 
                 {/* Recent Activity */}
                 <div className="grid lg:grid-cols-2 gap-6">
-                  {/* Recent Users */}
+                  {/* Recent Customers */}
                   <div className="bg-card rounded-xl p-6 border border-border">
                     <div className="flex items-center justify-between mb-4">
                       <h3 
                         className="text-xl text-foreground"
                         style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                       >
-                        Recent Users
+                        Recent Customers
                       </h3>
                       <button
                         onClick={() => setActiveView('users')}
@@ -684,7 +700,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
               </div>
             )}
 
-            {/* Users Tab */}
+            {/* Customers Tab */}
             {activeView === 'users' && (
               <UserManagement />
             )}
@@ -727,6 +743,11 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
             {/* Pending Approval Tab */}
             {activeView === 'pending-approval' && (
               <PendingApproval />
+            )}
+
+            {/* Categories Tab */}
+            {activeView === 'categories' && (
+              <CategoryManagement />
             )}
           </div>
         </div>

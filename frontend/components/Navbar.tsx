@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Menu, X, Search, ShoppingCart, ChevronDown, User, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useCart } from '../lib/cart-context';
@@ -13,7 +13,7 @@ interface NavbarProps {
 }
 
 export function Navbar({ currentPage, onNavigate }: NavbarProps) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, signOut } = useAuth();
   const { itemCount } = useCart();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -21,9 +21,52 @@ export function Navbar({ currentPage, onNavigate }: NavbarProps) {
   const [shopDropdownOpen, setShopDropdownOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [shopCategories, setShopCategories] = useState<Array<{ name: string; slug: string; path: string }>>([]);
 
   // Check if user is a supplier
   const isSupplier = user?.accountType === 'supplier';
+
+  // Load categories from database
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  const loadCategories = async () => {
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      const response = await fetch(`${apiUrl}/categories/get-all.php`);
+      const data = await response.json();
+      
+      if (data.success && data.data && data.data.length > 0) {
+        // Convert database categories to navigation format
+        const navCategories = data.data.map((cat: any) => ({
+          name: cat.name,
+          slug: cat.slug || cat.name.toLowerCase().replace(/\s+/g, '-'),
+          path: `shop/${cat.slug || cat.name.toLowerCase().replace(/\s+/g, '-')}`
+        }));
+        setShopCategories(navCategories);
+      } else {
+        // Fallback to default categories
+        setShopCategories([
+          { name: 'Decorations', slug: 'decorations', path: 'shop/decorations' },
+          { name: 'Furniture', slug: 'furniture', path: 'shop/furniture' },
+          { name: 'Fashion', slug: 'fashion', path: 'shop/fashion' },
+          { name: 'Accessories', slug: 'accessories', path: 'shop/accessories' },
+          { name: 'Paintings', slug: 'paintings', path: 'shop/paintings' },
+        ]);
+      }
+    } catch (error) {
+      console.error('Failed to load categories:', error);
+      // Fallback to default categories
+      setShopCategories([
+        { name: 'Decorations', slug: 'decorations', path: 'shop/decorations' },
+        { name: 'Furniture', slug: 'furniture', path: 'shop/furniture' },
+        { name: 'Fashion', slug: 'fashion', path: 'shop/fashion' },
+        { name: 'Accessories', slug: 'accessories', path: 'shop/accessories' },
+        { name: 'Paintings', slug: 'paintings', path: 'shop/paintings' },
+      ]);
+    }
+  };
 
   const menuItems = [
     { name: 'Home', path: 'home', hasDropdown: false },
@@ -31,14 +74,6 @@ export function Navbar({ currentPage, onNavigate }: NavbarProps) {
     { name: 'Shop', path: 'shop', hasDropdown: true, dropdownType: 'shop' },
     { name: 'About', path: 'about', hasDropdown: false },
     { name: 'Contact', path: 'contact', hasDropdown: false },
-  ];
-
-  const shopCategories = [
-    { name: 'Decorations', path: 'shop-decorations' },
-    { name: 'Furniture', path: 'shop-furniture' },
-    { name: 'Fashion', path: 'shop-fashion' },
-    { name: 'Accessories', path: 'shop-accessories' },
-    { name: 'Paintings', path: 'shop-paintings' },
   ];
 
   const handleNavigation = (path: string) => {
@@ -284,6 +319,17 @@ export function Navbar({ currentPage, onNavigate }: NavbarProps) {
                           className="block w-full text-left px-4 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                         >
                           Order History
+                        </button>
+                        <div className="border-t border-border my-1"></div>
+                        <button
+                          onClick={() => {
+                            signOut();
+                            setUserDropdownOpen(false);
+                            handleNavigation('home');
+                          }}
+                          className="block w-full text-left px-4 py-2 text-sm text-destructive hover:bg-secondary transition-colors"
+                        >
+                          Sign Out
                         </button>
                       </>
                     ) : (

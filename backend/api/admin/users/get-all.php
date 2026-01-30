@@ -21,7 +21,7 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    // Get all users with their customer/supplier details
+    // Get only customers (not suppliers) with their order details
     $query = "
         SELECT 
             u.user_id,
@@ -30,50 +30,52 @@ try {
             u.status,
             u.profile_picture,
             u.created_at,
-            c.full_name as customer_name,
-            c.phone as customer_phone,
+            c.customer_id,
+            c.full_name,
+            c.phone,
             c.dob_date,
-            s.business_name as supplier_name,
-            s.contact as supplier_phone,
-            s.approval_status as supplier_approval,
-            s.total_products,
-            s.total_earnings,
-            (SELECT COUNT(*) FROM orders o 
-             JOIN customer cu ON o.customer_id = cu.customer_id 
-             WHERE cu.user_id = u.user_id) as total_orders,
+            (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.customer_id) as total_orders,
             (SELECT COALESCE(SUM(total_amount), 0) FROM orders o 
-             JOIN customer cu ON o.customer_id = cu.customer_id 
-             WHERE cu.user_id = u.user_id AND o.status = 'DELIVERED') as total_spent
+             WHERE o.customer_id = c.customer_id AND o.status = 'DELIVERED') as total_spent
         FROM users u
-        LEFT JOIN customer c ON u.user_id = c.user_id
-        LEFT JOIN supplier s ON u.user_id = s.user_id
+        INNER JOIN customer c ON u.user_id = c.user_id
+        WHERE u.role = 'CUSTOMER'
         ORDER BY u.created_at DESC
     ";
     
     $stmt = $db->prepare($query);
     $stmt->execute();
-    $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $customers = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Format the response
-    $formattedUsers = array_map(function($user) {
+    $formattedCustomers = array_map(function($customer) {
+        // Validate profile picture - only return if it's a valid URL or path
+        $profilePicture = null;
+        if (!empty($customer['profile_picture'])) {
+            $pic = $customer['profile_picture'];
+            // Only include if it's a valid URL or starts with /uploads/
+            if (filter_var($pic, FILTER_VALIDATE_URL) || strpos($pic, '/uploads/') === 0) {
+                $profilePicture = $pic;
+            }
+        }
+        
         return [
-            'id' => $user['user_id'],
-            'name' => $user['customer_name'] ?? $user['supplier_name'] ?? 'Unknown',
-            'email' => $user['email'],
-            'phone' => $user['customer_phone'] ?? $user['supplier_phone'] ?? null,
-            'accountType' => strtolower($user['role']),
-            'status' => strtolower($user['status']),
-            'joinedAt' => date('Y-m-d', strtotime($user['created_at'])),
-            'profilePicture' => $user['profile_picture'],
-            'totalOrders' => (int)$user['total_orders'],
-            'totalSpent' => (float)$user['total_spent'],
-            'supplierApproval' => $user['supplier_approval'] ?? null,
-            'totalProducts' => $user['total_products'] ?? null,
-            'totalEarnings' => $user['total_earnings'] ?? null
+            'id' => $customer['user_id'],
+            'customerId' => $customer['customer_id'],
+            'name' => $customer['full_name'] ?? 'Unknown',
+            'email' => $customer['email'],
+            'phone' => $customer['phone'] ?? null,
+            'dob' => $customer['dob_date'] ?? null,
+            'accountType' => 'customer',
+            'status' => strtolower($customer['status']),
+            'joinedAt' => date('Y-m-d', strtotime($customer['created_at'])),
+            'profilePicture' => $profilePicture,
+            'totalOrders' => (int)$customer['total_orders'],
+            'totalSpent' => (float)$customer['total_spent']
         ];
-    }, $users);
+    }, $customers);
     
-    Response::success($formattedUsers, 'Users retrieved successfully');
+    Response::success($formattedCustomers, 'Customers retrieved successfully');
     
 } catch (Exception $e) {
     Response::error('Failed to retrieve users: ' . $e->getMessage(), 500);

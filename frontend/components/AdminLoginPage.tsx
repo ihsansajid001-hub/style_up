@@ -164,7 +164,7 @@ export function AdminLoginPage({ onNavigate }: AdminLoginPageProps) {
                 <strong>Demo Admin Credentials:</strong>
               </p>
               <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                Email: admin@styleup.com | Password: admin123
+                Email: admin1@styleup.com | Password: admin123
               </p>
             </div>
 

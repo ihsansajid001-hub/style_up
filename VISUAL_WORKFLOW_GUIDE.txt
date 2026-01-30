@@ -1,0 +1,184 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    SUPPLIER PRODUCT WORKFLOW - VISUAL GUIDE                   ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ STEP 1: SUPPLIER ADDS PRODUCT                                                 │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Supplier Dashboard → Products → Add New Product                              │
+│                                                                                │
+│  ┌────────────────────────────────────────────────────────────────┐          │
+│  │  Product Name: [Wireless Headphones                    ]       │          │
+│  │  Category:     [Electronics ▼                          ]       │          │
+│  │  Price:        [$89.99                                 ]       │          │
+│  │  Stock:        [50                                     ]       │          │
+│  │  Description:  [High-quality wireless headphones...    ]       │          │
+│  │  Image:        [📷 Upload Image]                               │          │
+│  │  Colors:       [⚫ Black] [⚪ White] [🔵 Blue]                  │          │
+│  │  Sizes:        [S] [M] [L] [XL]                                │          │
+│  │                                                                 │          │
+│  │  [Cancel]                              [Submit Product]        │          │
+│  └────────────────────────────────────────────────────────────────┘          │
+│                                                                                │
+│  ✅ Product Created → Status: PENDING                                         │
+│  🔔 Notification sent to Admin                                                │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+                                      ↓
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ STEP 2: ADMIN REVIEWS & APPROVES                                              │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Admin Dashboard → Pending Approvals → Products Tab                           │
+│                                                                                │
+│  ┌────────────────────────────────────────────────────────────────┐          │
+│  │  🔔 Pending Products (1)                                        │          │
+│  │                                                                 │          │
+│  │  ┌─────────────────────────────────────────────────────────┐  │          │
+│  │  │  📦 Wireless Headphones                                  │  │          │
+│  │  │  ⏰ Status: PENDING                                      │  │          │
+│  │  │  🏪 Supplier: TechStore Inc                             │  │          │
+│  │  │  📁 Category: Electronics                                │  │          │
+│  │  │  💰 Price: $89.99                                        │  │          │
+│  │  │  📦 Stock: 50 units                                      │  │          │
+│  │  │  📅 Submitted: Jan 30, 2026                              │  │          │
+│  │  │                                                           │  │          │
+│  │  │  [✅ Approve]  [❌ Reject]                               │  │          │
+│  │  └─────────────────────────────────────────────────────────┘  │          │
+│  └────────────────────────────────────────────────────────────────┘          │
+│                                                                                │
+│  ✅ Admin clicks [Approve]                                                    │
+│  🔔 Notification sent to Supplier                                             │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+                                      ↓
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ STEP 3: PRODUCT APPEARS ON WEBSITE                                            │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Customer View → Shop → Electronics                                           │
+│                                                                                │
+│  ┌────────────────────────────────────────────────────────────────┐          │
+│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │          │
+│  │  │  📷 Image    │  │  📷 Image    │  │  📷 Image    │         │          │
+│  │  │              │  │              │  │              │         │          │
+│  │  │  Wireless    │  │  Smart       │  │  Laptop      │         │          │
+│  │  │  Headphones  │  │  Watch       │  │  Stand       │         │          │
+│  │  │              │  │              │  │              │         │          │
+│  │  │  $89.99      │  │  $199.99     │  │  $49.99      │         │          │
+│  │  │  ⭐⭐⭐⭐⭐    │  │  ⭐⭐⭐⭐☆    │  │  ⭐⭐⭐⭐⭐    │         │          │
+│  │  │  by TechStore│  │  by SmartCo  │  │  by OfficeX  │         │          │
+│  │  │              │  │              │  │              │         │          │
+│  │  │  [🛒 Cart]   │  │  [🛒 Cart]   │  │  [🛒 Cart]   │         │          │
+│  │  │  [❤ Wish]    │  │  [❤ Wish]    │  │  [❤ Wish]    │         │          │
+│  │  └──────────────┘  └──────────────┘  └──────────────┘         │          │
+│  └────────────────────────────────────────────────────────────────┘          │
+│                                                                                │
+│  ✅ Product visible to all customers                                          │
+│  ✅ Supplier name displayed                                                   │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+                                      ↓
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ STEP 4: CUSTOMER VIEWS PRODUCT DETAILS                                        │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Product Detail Page                                                          │
+│                                                                                │
+│  ┌────────────────────────────────────────────────────────────────┐          │
+│  │  ┌──────────────┐  Wireless Headphones                         │          │
+│  │  │              │  🏪 Sold by TechStore Inc ← SUPPLIER NAME    │          │
+│  │  │  📷 Product  │  ⭐⭐⭐⭐⭐ (4.5) - 128 reviews                │          │
+│  │  │     Image    │                                               │          │
+│  │  │              │  💰 $89.99                                    │          │
+│  │  │              │  📦 50 in stock                               │          │
+│  │  └──────────────┘                                               │          │
+│  │                                                                 │          │
+│  │  Description:                                                   │          │
+│  │  High-quality wireless headphones with noise cancellation...   │          │
+│  │                                                                 │          │
+│  │  Select Color:  [⚫ Black] [⚪ White] [🔵 Blue]                 │          │
+│  │  Select Size:   [S] [M] [L] [XL]                               │          │
+│  │  Quantity:      [- 1 +]                                        │          │
+│  │                                                                 │          │
+│  │  [🛒 Add to Cart]  [💳 Buy Now]                                │          │
+│  └────────────────────────────────────────────────────────────────┘          │
+│                                                                                │
+│  ✅ Customer sees all product details                                         │
+│  ✅ Supplier name prominently displayed                                       │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+                                      ↓
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ STEP 5: CUSTOMER PLACES ORDER                                                 │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Checkout → Place Order                                                       │
+│                                                                                │
+│  ✅ Order #12345 Created                                                      │
+│  🔔 Notification sent to Supplier (TechStore Inc)                             │
+│  📧 Email sent to Customer                                                    │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+                                      ↓
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ STEP 6: SUPPLIER MANAGES ORDER                                                │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Supplier Dashboard → Order Management                                        │
+│                                                                                │
+│  ┌────────────────────────────────────────────────────────────────┐          │
+│  │  Order #12345                                                   │          │
+│  │  Status: ⏰ PENDING                                             │          │
+│  │                                                                 │          │
+│  │  Customer: John Doe                                             │          │
+│  │  Email: john@example.com                                        │          │
+│  │  Phone: +1 234 567 8900                                         │          │
+│  │                                                                 │          │
+│  │  Shipping Address:                                              │          │
+│  │  123 Main St, New York, NY 10001                                │          │
+│  │                                                                 │          │
+│  │  Products:                                                      │          │
+│  │  - Wireless Headphones (Black, M) x1 - $89.99                  │          │
+│  │                                                                 │          │
+│  │  [✅ Accept & Process]  [❌ Cancel Order]                       │          │
+│  └────────────────────────────────────────────────────────────────┘          │
+│                                                                                │
+│  Supplier clicks [Accept & Process] → Status: PROCESSING                     │
+│  Supplier clicks [Mark as Shipped] → Status: SHIPPED 📦                      │
+│  Supplier clicks [Mark as Delivered] → Status: DELIVERED ✅                  │
+│                                                                                │
+│  🔔 Customer receives notification at each status change                      │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                              ORDER STATUS FLOW                                ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                                ║
+║  ⏰ PENDING → 🔄 PROCESSING → 📦 SHIPPED → ✅ DELIVERED                       ║
+║       ↓                                                                        ║
+║  ❌ CANCELLED (can cancel from PENDING or PROCESSING)                         ║
+║                                                                                ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                              KEY FEATURES                                     ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                                ║
+║  ✅ Supplier adds products with categories, images, colors, sizes             ║
+║  ✅ Admin approves/rejects products before they go live                       ║
+║  ✅ Products show supplier name on website                                    ║
+║  ✅ Customers see full product details including supplier                     ║
+║  ✅ Orders notify suppliers automatically                                     ║
+║  ✅ Suppliers manage order status (Accept, Ship, Deliver, Cancel)             ║
+║  ✅ Customers receive notifications at each status change                     ║
+║  ✅ Dynamic categories from database                                          ║
+║  ✅ Wishlist feature for customers                                            ║
+║                                                                                ║
+╚══════════════════════════════════════════════════════════════════════════════╝

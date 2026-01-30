@@ -31,9 +31,22 @@ export function WishlistPage({ onNavigate }: WishlistPageProps) {
     toast.success(`${item.name} added to cart!`);
   };
 
-  const handleRemove = (id: string, name: string) => {
-    removeFromWishlist(id);
-    toast.success(`${name} removed from wishlist`);
+  const handleRemove = async (id: string, name: string) => {
+    try {
+      await removeFromWishlist(id);
+      toast.success(`${name} removed from wishlist`);
+    } catch (error) {
+      toast.error('Failed to remove from wishlist');
+    }
+  };
+
+  const handleClearAll = async () => {
+    try {
+      await clearWishlist();
+      toast.success('Wishlist cleared');
+    } catch (error) {
+      toast.error('Failed to clear wishlist');
+    }
   };
 
   return (
@@ -72,10 +85,7 @@ export function WishlistPage({ onNavigate }: WishlistPageProps) {
             </div>
             {items.length > 0 && (
               <button
-                onClick={() => {
-                  clearWishlist();
-                  toast.success('Wishlist cleared');
-                }}
+                onClick={handleClearAll}
                 className="text-destructive hover:text-destructive/80 transition-colors"
                 style={{ fontFamily: 'Cormorant Garamond, serif' }}
               >

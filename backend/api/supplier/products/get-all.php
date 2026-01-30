@@ -1,0 +1,65 @@
+<?php
+require_once __DIR__ . '/../../../config/cors.php';
+require_once __DIR__ . '/../../../config/database.php';
+require_once __DIR__ . '/../../../includes/Response.class.php';
+require_once __DIR__ . '/../../../includes/Auth.class.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    Response::error('Method not allowed', 405);
+}
+
+try {
+    // Verify supplier token
+    $headers = getallheaders();
+    $token = $headers['Authorization'] ?? '';
+    $token = str_replace('Bearer ', '', $token);
+    
+    $auth = new Auth();
+    $userData = $auth->verifyToken($token);
+    
+    if (!$userData || $userData['role'] !== 'SUPPLIER') {
+        Response::error('Unauthorized - Supplier access required', 401);
+    }
+    
+    $db = Database::getInstance()->getConnection();
+    
+    // Get supplier ID
+    $stmt = $db->prepare("SELECT supplier_id FROM supplier WHERE user_id = :user_id");
+    $stmt->execute(['user_id' => $userData['id']]);
+    $supplier = $stmt->fetch();
+    
+    if (!$supplier) {
+        Response::error('Supplier not found', 404);
+    }
+    
+    // Get all products for this supplier with approval status
+    $query = "
+        SELECT 
+            p.product_id as id,
+            p.product_name as name,
+            p.price,
+            p.original_price,
+            p.discount_percentage,
+            p.stock_quantity as stock,
+            p.description,
+            p.status,
+            p.approval_status,
+            p.sales_count as sales,
+            p.created_at,
+            c.category_name as category
+        FROM products p
+        LEFT JOIN category c ON p.category_id = c.category_id
+        WHERE p.supplier_id = :supplier_id
+        ORDER BY p.created_at DESC
+    ";
+    
+    $stmt = $db->prepare($query);
+    $stmt->execute(['supplier_id' => $supplier['supplier_id']]);
+    $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    Response::success($products, 'Products retrieved successfully');
+    
+} catch (Exception $e) {
+    Response::error('Failed to retrieve products: ' . $e->getMessage(), 500);
+}
+?>

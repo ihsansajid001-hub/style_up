@@ -7,7 +7,19 @@ define('DB_PASS', '');
 define('DB_CHARSET', 'utf8mb4');
 
 class Database {
+    private static $instance = null;
     private $conn = null;
+    
+    private function __construct() {
+        // Private constructor for singleton
+    }
+    
+    public static function getInstance() {
+        if (self::$instance === null) {
+            self::$instance = new Database();
+        }
+        return self::$instance;
+    }
     
     public function getConnection() {
         if ($this->conn === null) {

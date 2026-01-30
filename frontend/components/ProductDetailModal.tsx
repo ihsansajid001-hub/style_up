@@ -76,7 +76,7 @@ export function ProductDetailModal({ product, onClose, onNavigate }: ProductDeta
     onClose();
   };
 
-  const handleToggleWishlist = () => {
+  const handleToggleWishlist = async () => {
     if (!isAuthenticated) {
       toast.error('Please sign in to use wishlist');
       if (onNavigate) {
@@ -86,18 +86,16 @@ export function ProductDetailModal({ product, onClose, onNavigate }: ProductDeta
       return;
     }
     
-    if (inWishlist) {
-      removeFromWishlist(product.id);
-      toast.success('Removed from wishlist');
-    } else {
-      addToWishlist({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        image: product.image,
-        category: product.category
-      });
-      toast.success('Added to wishlist');
+    try {
+      if (inWishlist) {
+        await removeFromWishlist(product.id);
+        toast.success('Removed from wishlist');
+      } else {
+        await addToWishlist(product.id);
+        toast.success('Added to wishlist');
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update wishlist');
     }
   };
 

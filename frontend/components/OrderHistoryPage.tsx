@@ -1,29 +1,87 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Package, ChevronDown, ChevronUp, Calendar, CreditCard, Truck, MapPin, Phone, ArrowLeft } from 'lucide-react';
+import { Package, ChevronDown, ChevronUp, Calendar, Truck, MapPin, ArrowLeft, Clock } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
-import { getUserOrders, getStatusColor, getPaymentStatusColor, Order } from '../lib/real-orders';
+import { getCustomerOrders } from '../lib/order-api-service';
+import { toast } from 'sonner';
 
 interface OrderHistoryPageProps {
   onNavigate: (page: string) => void;
 }
 
+interface Order {
+  order_id: number;
+  order_number: string;
+  order_date: string;
+  total_amount: string;
+  status: string;
+  shipping_method: string;
+  created_at: string;
+  address_line: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+  items: Array<{
+    order_item_id: number;
+    quantity: number;
+    price: string;
+    product_id: number;
+    product_name: string;
+    description: string;
+    image_url: string;
+    supplier_id: number;
+    supplier_name: string;
+  }>;
+}
+
 export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
   const { user } = useAuth();
-  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [expandedOrder, setExpandedOrder] = useState<number | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [isLoading, setIsLoading] = useState(true);
 
-  if (!user) {
-    onNavigate('login');
-    return null;
-  }
+  useEffect(() => {
+    if (!user) {
+      onNavigate('login');
+      return;
+    }
+    loadOrders();
+  }, [user]);
 
-  // Filter orders by status
+  const loadOrders = async () => {
+    try {
+      setIsLoading(true);
+      const response = await getCustomerOrders();
+      if (response.success) {
+        setOrders(response.data);
+      }
+    } catch (error: any) {
+      console.error('Failed to load orders:', error);
+      toast.error(error.message || 'Failed to load orders');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      PENDING: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+      PROCESSING: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+      SHIPPED: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
+      DELIVERED: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+      CANCELLED: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+      REFUNDED: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400',
+    };
+    return colors[status] || 'bg-gray-100 text-gray-800';
+  };
+
   const filteredOrders = filterStatus === 'all' 
-    ? getUserOrders(user.id) 
-    : getUserOrders(user.id).filter(order => order.status === filterStatus);
+    ? orders 
+    : orders.filter(order => order.status === filterStatus);
 
-  const toggleOrderDetails = (orderId: string) => {
+  const toggleOrderDetails = (orderId: number) => {
     setExpandedOrder(expandedOrder === orderId ? null : orderId);
   };
 
@@ -31,9 +89,15 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
-      day: 'numeric'
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
     });
   };
+
+  if (!user) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-secondary/20 py-8 md:py-12 px-3 sm:px-4 md:px-6 lg:px-8">
@@ -45,168 +109,165 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
           transition={{ duration: 0.6 }}
           className="mb-8"
         >
-          {/* Back Button */}
           <button
             onClick={() => onNavigate('profile')}
-            className="flex items-center space-x-2 text-muted-foreground hover:text-foreground transition-colors mb-4 group"
-          >
-            <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-            <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Back to Profile</span>
-          </button>
-          
-          <h1 
-            className="text-4xl md:text-5xl text-foreground mb-2"
-            style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-          >
-            Order History
-          </h1>
-          <p 
-            className="text-muted-foreground"
+            className="flex items-center space-x-2 text-muted-foreground hover:text-foreground transition-colors mb-6"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
-            Track and manage your orders
-          </p>
-        </motion.div>
+            <ArrowLeft className="w-5 h-5" />
+            <span>Back to Profile</span>
+          </button>
 
-        {/* Filter Tabs */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.6 }}
-          className="mb-6 bg-card rounded-xl p-2 border border-border inline-flex flex-wrap gap-2"
-        >
-          {[
-            { label: 'All Orders', value: 'all' },
-            { label: 'Pending', value: 'pending' },
-            { label: 'Processing', value: 'processing' },
-            { label: 'Shipped', value: 'shipped' },
-            { label: 'Delivered', value: 'delivered' },
-            { label: 'Cancelled', value: 'cancelled' }
-          ].map((filter) => (
-            <button
-              key={filter.value}
-              onClick={() => setFilterStatus(filter.value)}
-              className={`px-4 py-2 rounded-lg transition-all ${
-                filterStatus === filter.value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-              }`}
-              style={{ fontFamily: 'Cormorant Garamond, serif' }}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </motion.div>
-
-        {/* Orders List */}
-        <div className="space-y-4">
-          {filteredOrders.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="bg-card rounded-xl p-12 text-center border border-border"
-            >
-              <Package className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-              <p 
-                className="text-xl text-foreground mb-2"
+          <div className="flex items-center space-x-4 mb-6">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <Package className="w-8 h-8 text-primary" />
+            </div>
+            <div>
+              <h1 
+                className="text-4xl md:text-5xl text-foreground"
                 style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
               >
-                No orders found
-              </p>
+                Order History
+              </h1>
               <p 
-                className="text-muted-foreground mb-6"
+                className="text-muted-foreground text-lg"
                 style={{ fontFamily: 'Cormorant Garamond, serif' }}
               >
-                Start shopping to see your orders here
+                Track and manage your orders
               </p>
+            </div>
+          </div>
+
+          {/* Filter Tabs */}
+          <div className="flex flex-wrap gap-2">
+            {['all', 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((status) => (
               <button
-                onClick={() => onNavigate('shop')}
-                className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
-                style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                key={status}
+                onClick={() => setFilterStatus(status)}
+                className={`px-4 py-2 rounded-lg transition-all ${
+                  filterStatus === status
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-card text-muted-foreground hover:bg-primary/10'
+                }`}
+                style={{ fontFamily: 'Cormorant Garamond, serif' }}
               >
-                Start Shopping
+                {status === 'all' ? 'All Orders' : status.charAt(0) + status.slice(1).toLowerCase()}
               </button>
-            </motion.div>
-          ) : (
-            filteredOrders.map((order, index) => (
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Loading State */}
+        {isLoading && (
+          <div className="text-center py-12">
+            <div className="inline-block w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+            <p className="mt-4 text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+              Loading your orders...
+            </p>
+          </div>
+        )}
+
+        {/* Orders List */}
+        {!isLoading && filteredOrders.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-12 bg-card rounded-2xl"
+          >
+            <Package className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+            <h3 
+              className="text-2xl text-foreground mb-2"
+              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+            >
+              No orders found
+            </h3>
+            <p 
+              className="text-muted-foreground mb-6"
+              style={{ fontFamily: 'Cormorant Garamond, serif' }}
+            >
+              {filterStatus === 'all' 
+                ? "You haven't placed any orders yet"
+                : `No ${filterStatus.toLowerCase()} orders`}
+            </p>
+            <button
+              onClick={() => onNavigate('shop')}
+              className="bg-primary text-primary-foreground px-6 py-3 rounded-lg hover:bg-primary/90 transition-colors"
+              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+            >
+              Start Shopping
+            </button>
+          </motion.div>
+        )}
+
+        {/* Orders */}
+        <div className="space-y-4">
+          <AnimatePresence>
+            {filteredOrders.map((order, index) => (
               <motion.div
-                key={order.id}
+                key={order.order_id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1, duration: 0.6 }}
-                className="bg-card rounded-xl border border-border overflow-hidden hover:border-primary/50 transition-colors"
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ delay: index * 0.1 }}
+                className="bg-card rounded-2xl shadow-lg border border-border overflow-hidden"
               >
                 {/* Order Header */}
                 <div
-                  onClick={() => toggleOrderDetails(order.id)}
-                  className="p-4 md:p-6 cursor-pointer"
+                  className="p-6 cursor-pointer hover:bg-secondary/50 transition-colors"
+                  onClick={() => toggleOrderDetails(order.order_id)}
                 >
                   <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div className="flex-1">
-                      <div className="flex items-center flex-wrap gap-2 mb-2">
+                      <div className="flex items-center space-x-3 mb-2">
                         <h3 
-                          className="text-lg text-foreground"
+                          className="text-xl font-semibold text-foreground"
                           style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                         >
-                          {order.orderNumber}
+                          Order #{order.order_number}
                         </h3>
-                        <span className={`px-3 py-1 rounded-full text-xs ${getStatusColor(order.status)}`}>
-                          {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                        </span>
-                        <span className={`px-3 py-1 rounded-full text-xs ${getPaymentStatusColor(order.paymentStatus)}`}>
-                          {order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1)}
+                        <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(order.status)}`}>
+                          {order.status}
                         </span>
                       </div>
-                      
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-sm text-muted-foreground">
+                      <div className="flex flex-wrap gap-4 text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                         <div className="flex items-center space-x-2">
                           <Calendar className="w-4 h-4" />
-                          <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                            {formatDate(order.createdAt)}
-                          </span>
+                          <span>{formatDate(order.created_at)}</span>
                         </div>
                         <div className="flex items-center space-x-2">
                           <Package className="w-4 h-4" />
-                          <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                            {order.items.length} {order.items.length === 1 ? 'item' : 'items'}
-                          </span>
+                          <span>{order.items.length} item{order.items.length !== 1 ? 's' : ''}</span>
                         </div>
-                        {order.trackingNumber && (
-                          <div className="flex items-center space-x-2">
-                            <Truck className="w-4 h-4" />
-                            <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                              {order.trackingNumber}
-                            </span>
-                          </div>
-                        )}
+                        <div className="flex items-center space-x-2">
+                          <Truck className="w-4 h-4" />
+                          <span>{order.shipping_method}</span>
+                        </div>
                       </div>
                     </div>
-
                     <div className="flex items-center justify-between md:justify-end gap-4">
                       <div className="text-right">
+                        <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          Total Amount
+                        </p>
                         <p 
-                          className="text-2xl text-foreground"
+                          className="text-2xl font-bold text-primary"
                           style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                         >
-                          ${order.total.toFixed(2)}
+                          ${parseFloat(order.total_amount).toFixed(2)}
                         </p>
                       </div>
-                      <button
-                        className="p-2 hover:bg-secondary rounded-lg transition-colors"
-                      >
-                        {expandedOrder === order.id ? (
-                          <ChevronUp className="w-5 h-5 text-foreground" />
-                        ) : (
-                          <ChevronDown className="w-5 h-5 text-foreground" />
-                        )}
-                      </button>
+                      {expandedOrder === order.order_id ? (
+                        <ChevronUp className="w-6 h-6 text-muted-foreground" />
+                      ) : (
+                        <ChevronDown className="w-6 h-6 text-muted-foreground" />
+                      )}
                     </div>
                   </div>
                 </div>
 
-                {/* Order Details (Expandable) */}
+                {/* Order Details (Expanded) */}
                 <AnimatePresence>
-                  {expandedOrder === order.id && (
+                  {expandedOrder === order.order_id && (
                     <motion.div
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
@@ -214,136 +275,117 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                       transition={{ duration: 0.3 }}
                       className="border-t border-border"
                     >
-                      <div className="p-4 md:p-6 space-y-6">
-                        {/* Items */}
+                      <div className="p-6 space-y-6">
+                        {/* Shipping Address */}
                         <div>
                           <h4 
-                            className="text-lg text-foreground mb-4"
+                            className="text-lg font-semibold text-foreground mb-3 flex items-center space-x-2"
+                            style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                          >
+                            <MapPin className="w-5 h-5" />
+                            <span>Shipping Address</span>
+                          </h4>
+                          <div 
+                            className="text-muted-foreground"
+                            style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                          >
+                            <p>{order.address_line}</p>
+                            <p>{order.city}, {order.state} {order.postal_code}</p>
+                            <p>{order.country}</p>
+                          </div>
+                        </div>
+
+                        {/* Order Items */}
+                        <div>
+                          <h4 
+                            className="text-lg font-semibold text-foreground mb-3"
                             style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                           >
                             Order Items
                           </h4>
                           <div className="space-y-3">
-                            {order.items.map((item, idx) => (
+                            {order.items.map((item) => (
                               <div
-                                key={idx}
-                                className="flex items-center space-x-4 p-3 bg-secondary/30 rounded-lg"
+                                key={item.order_item_id}
+                                className="flex items-center space-x-4 p-4 bg-secondary/30 rounded-lg"
                               >
                                 <img
-                                  src={item.image}
-                                  alt={item.name}
-                                  className="w-16 h-16 object-cover rounded-lg"
+                                  src={item.image_url || '/placeholder-product.jpg'}
+                                  alt={item.product_name}
+                                  className="w-20 h-20 object-cover rounded-lg"
                                 />
                                 <div className="flex-1">
-                                  <p 
-                                    className="text-foreground"
+                                  <h5 
+                                    className="font-semibold text-foreground"
                                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                                   >
-                                    {item.name}
+                                    {item.product_name}
+                                  </h5>
+                                  <p 
+                                    className="text-sm text-muted-foreground"
+                                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                  >
+                                    Supplier: {item.supplier_name}
                                   </p>
                                   <p 
                                     className="text-sm text-muted-foreground"
                                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                                   >
-                                    Qty: {item.quantity} × ${item.price.toFixed(2)}
-                                    {item.size && ` • Size: ${item.size}`}
-                                    {item.color && ` • Color: ${item.color}`}
+                                    Quantity: {item.quantity}
                                   </p>
                                 </div>
-                                <p 
-                                  className="text-foreground font-medium"
-                                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                                >
-                                  ${(item.price * item.quantity).toFixed(2)}
-                                </p>
+                                <div className="text-right">
+                                  <p 
+                                    className="font-semibold text-foreground"
+                                    style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                                  >
+                                    ${(parseFloat(item.price) * item.quantity).toFixed(2)}
+                                  </p>
+                                  <p 
+                                    className="text-sm text-muted-foreground"
+                                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                  >
+                                    ${parseFloat(item.price).toFixed(2)} each
+                                  </p>
+                                </div>
                               </div>
                             ))}
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {/* Shipping Address */}
-                          <div>
-                            <h4 
-                              className="text-lg text-foreground mb-3 flex items-center space-x-2"
-                              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                            >
-                              <MapPin className="w-5 h-5 text-primary" />
-                              <span>Shipping Address</span>
-                            </h4>
-                            <div 
-                              className="text-sm text-muted-foreground space-y-1"
-                              style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                            >
-                              <p className="text-foreground font-medium">{order.shippingAddress.name}</p>
-                              <p>{order.shippingAddress.address}</p>
-                              <p>{order.shippingAddress.city} {order.shippingAddress.zipCode}</p>
-                              <p className="flex items-center space-x-1 mt-2">
-                                <Phone className="w-3 h-3" />
-                                <span>{order.shippingAddress.phone}</span>
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Order Summary */}
-                          <div>
-                            <h4 
-                              className="text-lg text-foreground mb-3 flex items-center space-x-2"
-                              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                            >
-                              <CreditCard className="w-5 h-5 text-primary" />
-                              <span>Order Summary</span>
-                            </h4>
-                            <div 
-                              className="space-y-2 text-sm"
-                              style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                            >
-                              <div className="flex justify-between text-lg text-foreground pt-2">
-                                <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Total:</span>
-                                <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>${order.total.toFixed(2)}</span>
-                              </div>
-                              <div className="mt-4 p-3 bg-secondary/50 rounded-lg">
-                                <p className="text-xs text-foreground">
-                                  Payment Status: {order.paymentStatus}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border">
-                          {order.trackingNumber && order.status === 'shipped' && (
-                            <button
-                              onClick={() => onNavigate('order-tracking')}
-                              className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
-                              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                            >
-                              Track Package
-                            </button>
-                          )}
-                          {order.status === 'delivered' && (
-                            <button
-                              className="flex-1 px-4 py-3 border border-primary text-primary rounded-lg hover:bg-primary/10 transition-colors"
-                              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                            >
-                              Leave Review
-                            </button>
-                          )}
-                          <button
-                            className="flex-1 px-4 py-3 border border-border text-foreground rounded-lg hover:bg-secondary transition-colors"
+                        {/* Order Status Timeline */}
+                        <div>
+                          <h4 
+                            className="text-lg font-semibold text-foreground mb-3 flex items-center space-x-2"
                             style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                           >
-                            Download Invoice
-                          </button>
+                            <Clock className="w-5 h-5" />
+                            <span>Order Status</span>
+                          </h4>
+                          <div className="flex items-center space-x-2">
+                            <div className={`px-4 py-2 rounded-lg ${getStatusColor(order.status)}`}>
+                              {order.status}
+                            </div>
+                            <p 
+                              className="text-sm text-muted-foreground"
+                              style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                            >
+                              {order.status === 'PENDING' && 'Your order is being prepared'}
+                              {order.status === 'PROCESSING' && 'Your order is being processed by the supplier'}
+                              {order.status === 'SHIPPED' && 'Your order is on its way'}
+                              {order.status === 'DELIVERED' && 'Your order has been delivered'}
+                              {order.status === 'CANCELLED' && 'This order was cancelled'}
+                              {order.status === 'REFUNDED' && 'This order was refunded'}
+                            </p>
+                          </div>
                         </div>
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
               </motion.div>
-            ))
-          )}
+            ))}
+          </AnimatePresence>
         </div>
       </div>
     </div>

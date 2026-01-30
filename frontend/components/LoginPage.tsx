@@ -93,7 +93,7 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
             className="text-muted-foreground text-base md:text-lg"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
-            Sign in to continue shopping
+            Sign in as Customer or Supplier
           </p>
         </motion.div>
 
@@ -185,17 +185,19 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
               </button>
             </div>
 
-            {/* Demo Credentials */}
-            <div className="bg-secondary/50 rounded-lg p-3 text-xs space-y-1">
-              <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                <strong>Demo Credentials:</strong>
+            {/* Demo Login Credentials */}
+            <div className="bg-secondary/50 rounded-lg p-4 text-sm space-y-2">
+              <p className="text-foreground font-semibold" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                Demo Login:
               </p>
-              <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                Customer: user@styleup.com | password123
-              </p>
-              <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                Supplier: supplier@styleup.com | password123
-              </p>
+              <div className="space-y-1">
+                <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                  <strong>Customer:</strong> customer@styleup.com | customer123
+                </p>
+                <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                  <strong>Supplier:</strong> supplier@styleup.com | sup12345
+                </p>
+              </div>
             </div>
 
             {/* Submit Button */}

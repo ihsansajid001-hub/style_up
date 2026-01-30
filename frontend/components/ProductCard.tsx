@@ -56,7 +56,7 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
     );
   };
 
-  const handleToggleWishlist = (e: React.MouseEvent) => {
+  const handleToggleWishlist = async (e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent triggering product detail view
     
     // Check if user is authenticated
@@ -68,18 +68,16 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
       return;
     }
     
-    if (isInWishlist(product.id)) {
-      removeFromWishlist(product.id);
-      toast.success('Removed from wishlist');
-    } else {
-      addToWishlist({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        image: product.image,
-        category: product.category
-      });
-      toast.success('Added to wishlist');
+    try {
+      if (isInWishlist(product.id)) {
+        await removeFromWishlist(product.id);
+        toast.success('Removed from wishlist');
+      } else {
+        await addToWishlist(product.id);
+        toast.success('Added to wishlist');
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update wishlist');
     }
   };
 

@@ -1,28 +1,19 @@
 <?php
-// CORS headers - Allow access from network
-$allowed_origins = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://172.16.122.115:5173'
-];
+// CORS Configuration
+// Note: CORS headers are set in .htaccess to avoid duplicate headers
+// This file only handles OPTIONS requests and sets Content-Type
 
-$origin = isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '';
-
-if (in_array($origin, $allowed_origins)) {
-    header('Access-Control-Allow-Origin: ' . $origin);
-} else {
-    // Allow all origins for development
-    header('Access-Control-Allow-Origin: *');
+// Clear any previous output
+if (ob_get_level()) {
+    ob_clean();
 }
 
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-header('Access-Control-Allow-Credentials: true');
+// Only set Content-Type header (CORS headers are in .htaccess)
 header('Content-Type: application/json; charset=UTF-8');
 
-// Handle preflight OPTIONS request
-if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+// Handle preflight OPTIONS request immediately
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
-    exit();
+    exit(0);
 }
 ?>

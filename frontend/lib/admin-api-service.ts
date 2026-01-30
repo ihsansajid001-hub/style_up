@@ -1,5 +1,5 @@
 // Admin API Service - Connects to real backend database
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
 
 // Get admin token from localStorage
 const getAdminToken = (): string | null => {
@@ -91,21 +91,76 @@ export const updateProduct = async (productId: string, productData: any) => {
   return response.data;
 };
 
-export const deleteProduct = async (productId: string) => {
-  const response = await apiRequest(`/admin/products/delete.php?id=${productId}`, {
-    method: 'DELETE',
+export const deleteProduct = async (productId: string, reason?: string) => {
+  const response = await apiRequest(`/admin/products/delete.php`, {
+    method: 'POST',
+    body: JSON.stringify({
+      id: productId,
+      reason: reason || 'No reason provided'
+    }),
   });
   return response.data;
 };
 
+// Get pending products for approval
+export const getPendingProducts = async () => {
+  const response = await apiRequest('/admin/products/get-pending.php');
+  return response.data;
+};
+
+// Approve product
+export const approveProduct = async (productId: number) => {
+  const response = await apiRequest('/admin/products/approve.php', {
+    method: 'POST',
+    body: JSON.stringify({ product_id: productId }),
+  });
+  return response.data;
+};
+
+// Reject product
+export const rejectProduct = async (productId: number, reason?: string) => {
+  const response = await apiRequest('/admin/products/reject.php', {
+    method: 'POST',
+    body: JSON.stringify({ product_id: productId, reason }),
+  });
+  return response.data;
+};
+
+// Get product analytics
+export const getProductAnalytics = async (productId: string) => {
+  const response = await apiRequest(`/admin/products/get-analytics.php?product_id=${productId}`);
+  return response.data;
+};
 // ============================================
 // SUPPLIER MANAGEMENT APIs
 // ============================================
 
 export const getAllSuppliers = async () => {
-  // Suppliers are users with role='SUPPLIER'
-  const users = await getAllUsers();
-  return users.filter((user: any) => user.accountType === 'supplier');
+  const response = await apiRequest('/admin/suppliers/get-all.php');
+  return response.data;
+};
+
+export const createSupplier = async (supplierData: any) => {
+  const response = await apiRequest('/admin/suppliers/create.php', {
+    method: 'POST',
+    body: JSON.stringify(supplierData),
+  });
+  return response.data;
+};
+
+export const updateSupplier = async (supplierId: string, supplierData: any) => {
+  const response = await apiRequest('/admin/suppliers/update.php', {
+    method: 'PUT',
+    body: JSON.stringify({ id: supplierId, ...supplierData }),
+  });
+  return response.data;
+};
+
+export const deleteSupplier = async (supplierId: string) => {
+  const response = await apiRequest(`/admin/suppliers/delete.php?id=${supplierId}`, {
+    method: 'DELETE',
+  });
+  return response.data;
 };
 
 export const approveSupplier = async (supplierId: string) => {

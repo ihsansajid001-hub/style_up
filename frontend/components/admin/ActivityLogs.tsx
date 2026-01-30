@@ -74,8 +74,8 @@ export function ActivityLogs() {
       filtered = getLogsByDateRange(startDate, now).filter(log => {
         // Also apply other filters
         const matchesSearch = !searchQuery || (
-          log.userName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          log.userEmail.toLowerCase().includes(searchQuery.toLowerCase())
+          log.userName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          log.userEmail?.toLowerCase().includes(searchQuery.toLowerCase())
         );
         const matchesAccountType = filterAccountType === 'all' || log.accountType === filterAccountType;
         const matchesAction = filterAction === 'all' || log.action === filterAction;
@@ -91,9 +91,9 @@ export function ActivityLogs() {
     const headers = ['Timestamp', 'Account Type', 'User', 'Email', 'Action', 'Details', 'IP Address', 'Device'];
     const rows = filteredLogs.map(log => [
       new Date(log.timestamp).toLocaleString(),
-      log.accountType,
-      log.userName,
-      log.userEmail,
+      log.accountType || 'Unknown',
+      log.userName || 'Unknown',
+      log.userEmail || 'Unknown',
       log.action.replace(/_/g, ' ').toUpperCase(),
       log.details || '',
       log.ipAddress || '',
@@ -146,13 +146,15 @@ export function ActivityLogs() {
     return colorMap[action] || 'text-gray-600 bg-gray-500/10';
   };
 
-  const getAccountTypeBadge = (accountType: 'user' | 'supplier' | 'admin') => {
+  const getAccountTypeBadge = (accountType: 'user' | 'supplier' | 'admin' | undefined) => {
+    if (!accountType) return 'bg-gray-500/10 text-gray-600';
+    
     const badgeMap = {
       user: 'bg-blue-500/10 text-blue-600',
       supplier: 'bg-purple-500/10 text-purple-600',
       admin: 'bg-red-500/10 text-red-600',
     };
-    return badgeMap[accountType];
+    return badgeMap[accountType] || 'bg-gray-500/10 text-gray-600';
   };
 
   return (
@@ -291,7 +293,7 @@ export function ActivityLogs() {
                     </td>
                     <td className="px-6 py-4">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${getAccountTypeBadge(log.accountType)}`}>
-                        {log.accountType.charAt(0).toUpperCase() + log.accountType.slice(1)}
+                        {log.accountType ? log.accountType.charAt(0).toUpperCase() + log.accountType.slice(1) : 'Unknown'}
                       </span>
                     </td>
                     <td className="px-6 py-4">

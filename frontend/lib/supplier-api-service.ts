@@ -1,0 +1,102 @@
+// Supplier API Service - Real-time data from backend
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+
+// Get supplier token from localStorage
+const getSupplierToken = (): string | null => {
+  const supplierAuth = localStorage.getItem('styleup_supplier_auth');
+  if (supplierAuth) {
+    try {
+      const parsed = JSON.parse(supplierAuth);
+      return parsed.token || null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};
+
+// API request helper with supplier auth
+const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
+  const token = getSupplierToken();
+  
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+  
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+  
+  const data = await response.json();
+  
+  if (!response.ok) {
+    throw new Error(data.message || 'API request failed');
+  }
+  
+  return data;
+};
+
+// ============================================
+// ORDER MANAGEMENT APIs
+// ============================================
+
+export const getSupplierOrders = async () => {
+  const response = await apiRequest('/supplier/orders/get-all.php');
+  return response.data;
+};
+
+export const updateOrderStatus = async (orderId: string, status: string) => {
+  const response = await apiRequest('/supplier/orders/update-status.php', {
+    method: 'PUT',
+    body: JSON.stringify({ orderId, status }),
+  });
+  return response.data;
+};
+
+export const updateTrackingNumber = async (orderId: string, trackingNumber: string, carrier?: string) => {
+  const response = await apiRequest('/supplier/orders/update-tracking.php', {
+    method: 'PUT',
+    body: JSON.stringify({ orderId, trackingNumber, carrier }),
+  });
+  return response.data;
+};
+
+// ============================================
+// PRODUCT MANAGEMENT APIs
+// ============================================
+
+export const createSupplierProduct = async (productData: any) => {
+  const response = await apiRequest('/supplier/products/create.php', {
+    method: 'POST',
+    body: JSON.stringify(productData),
+  });
+  return response.data;
+};
+
+export const getSupplierProducts = async () => {
+  const response = await apiRequest('/supplier/products/get-all.php');
+  return response.data;
+};
+
+export const updateSupplierProduct = async (productId: string, productData: any) => {
+  const response = await apiRequest('/supplier/products/update.php', {
+    method: 'PUT',
+    body: JSON.stringify({ id: productId, ...productData }),
+  });
+  return response.data;
+};
+
+// ============================================
+// ANALYTICS APIs
+// ============================================
+
+export const getSupplierAnalytics = async () => {
+  const response = await apiRequest('/supplier/analytics/get-stats.php');
+  return response.data;
+};

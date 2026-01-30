@@ -86,28 +86,60 @@ try {
     
     // Update product image if provided
     if (isset($data['image'])) {
-        // Check if primary image exists
-        $stmt = $db->prepare("SELECT image_id FROM product_images WHERE product_id = :product_id AND is_primary = 1");
-        $stmt->execute(['product_id' => $data['id']]);
-        $existingImage = $stmt->fetch();
+        $imageUrl = null;
         
-        if ($existingImage) {
-            // Update existing image
-            $stmt = $db->prepare("UPDATE product_images SET image_url = :image_url WHERE image_id = :image_id");
-            $stmt->execute([
-                'image_url' => $data['image'],
-                'image_id' => $existingImage['image_id']
-            ]);
+        // Check if it's a base64 image
+        if (strpos($data['image'], 'data:image') === 0) {
+            // Extract base64 data
+            preg_match('/^data:image\/(\w+);base64,(.+)$/', $data['image'], $matches);
+            if (count($matches) === 3) {
+                $imageType = $matches[1];
+                $imageData = base64_decode($matches[2]);
+                
+                // Generate unique filename
+                $filename = 'product_' . time() . '_' . uniqid() . '.' . $imageType;
+                $uploadDir = __DIR__ . '/../../../uploads/';
+                $filePath = $uploadDir . $filename;
+                
+                // Create uploads directory if it doesn't exist
+                if (!is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0755, true);
+                }
+                
+                // Save file
+                if (file_put_contents($filePath, $imageData)) {
+                    $imageUrl = 'http://localhost/styleup-api/uploads/' . $filename;
+                }
+            }
         } else {
-            // Insert new image
-            $stmt = $db->prepare("
-                INSERT INTO product_images (product_id, image_url, is_primary, display_order)
-                VALUES (:product_id, :image_url, 1, 1)
-            ");
-            $stmt->execute([
-                'product_id' => $data['id'],
-                'image_url' => $data['image']
-            ]);
+            // It's already a URL
+            $imageUrl = $data['image'];
+        }
+        
+        if ($imageUrl) {
+            // Check if primary image exists
+            $stmt = $db->prepare("SELECT image_id FROM product_images WHERE product_id = :product_id AND is_primary = 1");
+            $stmt->execute(['product_id' => $data['id']]);
+            $existingImage = $stmt->fetch();
+            
+            if ($existingImage) {
+                // Update existing image
+                $stmt = $db->prepare("UPDATE product_images SET image_url = :image_url WHERE image_id = :image_id");
+                $stmt->execute([
+                    'image_url' => $imageUrl,
+                    'image_id' => $existingImage['image_id']
+                ]);
+            } else {
+                // Insert new image
+                $stmt = $db->prepare("
+                    INSERT INTO product_images (product_id, image_url, is_primary, display_order)
+                    VALUES (:product_id, :image_url, 1, 1)
+                ");
+                $stmt->execute([
+                    'product_id' => $data['id'],
+                    'image_url' => $imageUrl
+                ]);
+            }
         }
     }
     
