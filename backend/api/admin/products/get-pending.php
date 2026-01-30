@@ -14,10 +14,19 @@ try {
     $token = $headers['Authorization'] ?? '';
     $token = str_replace('Bearer ', '', $token);
     
-    $auth = new Auth();
-    $userData = $auth->verifyToken($token);
+    if (empty($token)) {
+        Response::error('No authorization token provided', 401);
+    }
     
-    if (!$userData || $userData['role'] !== 'ADMIN') {
+    $auth = new Auth();
+    $tokenData = $auth->verifyToken($token);
+    
+    if (!$tokenData) {
+        Response::error('Invalid or expired token', 401);
+    }
+    
+    // Check if it's an admin token
+    if (!isset($tokenData['type']) || $tokenData['type'] !== 'admin') {
         Response::error('Unauthorized - Admin access required', 401);
     }
     

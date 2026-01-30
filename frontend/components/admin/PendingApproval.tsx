@@ -76,6 +76,12 @@ export function PendingApproval() {
     try {
       const token = getAdminToken();
       
+      if (!token) {
+        toast.error('Admin authentication required. Please log in again.');
+        setLoading(false);
+        return;
+      }
+      
       if (activeTab === 'suppliers') {
         const response = await fetch(`${API_BASE_URL}/admin/suppliers/get-all.php`, {
           headers: {
@@ -87,6 +93,8 @@ export function PendingApproval() {
           // Filter only unverified suppliers
           const unverified = data.data.filter((s: Supplier) => !s.is_verified);
           setPendingSuppliers(unverified);
+        } else {
+          toast.error(data.message || 'Failed to load pending suppliers');
         }
       } else {
         const response = await fetch(`${API_BASE_URL}/admin/products/get-pending.php`, {
@@ -97,6 +105,8 @@ export function PendingApproval() {
         const data = await response.json();
         if (data.success) {
           setPendingProducts(data.data);
+        } else {
+          toast.error(data.message || 'Failed to load pending products');
         }
       }
     } catch (error: any) {
@@ -293,7 +303,7 @@ export function PendingApproval() {
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
               {pendingSuppliers.map((supplier) => (
                 <motion.div
-                  key={supplier.supplier_id}
+                  key={`supplier-${supplier.supplier_id}`}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="bg-card border border-border rounded-lg p-6 hover:shadow-lg transition-shadow"
@@ -396,7 +406,7 @@ export function PendingApproval() {
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
               {pendingProducts.map((product) => (
                 <motion.div
-                  key={product.id}
+                  key={`product-${product.id}`}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow"

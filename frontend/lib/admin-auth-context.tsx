@@ -53,7 +53,11 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const adminSignIn = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
       // Call the real backend API
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/admin/login.php`, {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      console.log('Admin login API URL:', `${apiUrl}/admin/login.php`);
+      console.log('Login credentials:', { email, password: '***' });
+      
+      const response = await fetch(`${apiUrl}/admin/login.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -61,7 +65,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ email, password }),
       });
 
+      console.log('Response status:', response.status);
       const data = await response.json();
+      console.log('Response data:', data);
 
       if (data.success && data.data) {
         const adminData = data.data.admin;

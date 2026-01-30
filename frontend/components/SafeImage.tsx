@@ -16,8 +16,9 @@ export function SafeImage({ src, alt, fallback, className, ...props }: SafeImage
     // Reset error state when src changes
     setError(false);
     
-    if (!src) {
+    if (!src || typeof src !== 'string') {
       setValidSrc(undefined);
+      setError(true);
       return;
     }
 
@@ -35,10 +36,15 @@ export function SafeImage({ src, alt, fallback, className, ...props }: SafeImage
             // Extract the base64 part
             const base64Data = src.split(',')[1];
             // Check if it's not empty and has reasonable length
-            if (base64Data && base64Data.length > 10) {
+            // Also check if it doesn't contain invalid characters that suggest truncation
+            if (base64Data && 
+                base64Data.length > 100 && 
+                !base64Data.includes('JTNDbXhmaWxl') && // Detect encoded XML/SVG issues
+                !base64Data.includes('RFWHRteGZpbGU')) { // More truncation patterns
               setValidSrc(src);
             } else {
-              // Invalid base64 - silently fail
+              // Invalid or truncated base64 - silently fail
+              console.warn('Invalid or truncated base64 image detected, using fallback');
               setError(true);
             }
           } else {
@@ -58,13 +64,8 @@ export function SafeImage({ src, alt, fallback, className, ...props }: SafeImage
     validateImage();
   }, [src]);
 
-  // Don't render if no src
-  if (!src || !validSrc) {
-    return fallback ? <>{fallback}</> : null;
-  }
-
-  // If error occurred, show fallback
-  if (error) {
+  // Don't render if no src or validation failed
+  if (!src || !validSrc || error) {
     return fallback ? <>{fallback}</> : null;
   }
 
@@ -73,7 +74,9 @@ export function SafeImage({ src, alt, fallback, className, ...props }: SafeImage
       src={validSrc}
       alt={alt}
       className={className}
-      onError={() => {
+      onError={(e) => {
+        // Prevent default to avoid console errors
+        e.preventDefault();
         // Silently handle error and show fallback
         setError(true);
       }}
