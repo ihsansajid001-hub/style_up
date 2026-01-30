@@ -3,10 +3,11 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-a
 
 // Get supplier token from localStorage
 const getSupplierToken = (): string | null => {
-  const supplierAuth = localStorage.getItem('styleup_supplier_auth');
-  if (supplierAuth) {
+  // Check for user auth (suppliers login through regular auth)
+  const userAuth = localStorage.getItem('styleup_user_auth');
+  if (userAuth) {
     try {
-      const parsed = JSON.parse(supplierAuth);
+      const parsed = JSON.parse(userAuth);
       return parsed.token || null;
     } catch {
       return null;

@@ -51,7 +51,7 @@ function AppContent() {
 
   const loadCategories = async () => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
       const response = await fetch(`${apiUrl}/categories/get-all.php`);
       const data = await response.json();
       

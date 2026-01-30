@@ -1,33 +1,22 @@
+# Dependencies
+node_modules/
+vendor/
+frontend/node_modules/
+
 # Environment Variables
 .env
 .env.local
-.env.*.local
-backend/.env
+.env.development.local
+.env.test.local
+.env.production.local
 frontend/.env
+backend/.env
 
-# Dependencies
-node_modules/
-frontend/node_modules/
-backend/vendor/
-
-# Build outputs
+# Build Output
 dist/
 build/
-frontend/dist/
-frontend/build/
-
-# Logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-logs/
-*.log.*
-
-# OS Files
-.DS_Store
-Thumbs.db
-desktop.ini
+.next/
+out/
 
 # IDE
 .vscode/
@@ -35,41 +24,84 @@ desktop.ini
 *.swp
 *.swo
 *~
-.project
-.classpath
-.settings/
 
-# Temporary files
-*.tmp
-*.temp
-tmp/
-temp/
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
 
-# PHP
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Uploads & User Content
 backend/uploads/*
 !backend/uploads/.gitkeep
-backend/cache/
-backend/sessions/
+uploads/
 
-# Database
-*.sql.gz
-*.sql.zip
-style_up.zip
+# Database Files
+*.ibd
+*.frm
+*.MYD
+*.MYI
+*.db
+*.sqlite
+*.sqlite3
 style_up_extracted/
 
-# XAMPP specific
-xampp/
+# Temporary Files
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.cache
 
-# Test files
+# Package Manager
+package-lock.json.bak
+yarn.lock.bak
+
+# Testing
 coverage/
 .nyc_output/
 
-# Package manager locks (optional - uncomment if you want to ignore)
-# package-lock.json
-# yarn.lock
-
 # Misc
-*.bak
+.sass-cache/
+.eslintcache
+.stylelintcache
+*.pid
+*.seed
+*.pid.lock
+
+# Archives
+*.zip
+*.tar.gz
+*.rar
+style_up.zip
+
+# Compiled Files
+*.com
+*.class
+*.dll
+*.exe
+*.o
+*.so
+
+# PHP
+composer.phar
+composer.lock
+
+# Backup Files
 *.backup
 *.old
-.cache/
+*_backup.*
+*_old.*

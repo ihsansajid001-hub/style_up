@@ -1,4 +1,5 @@
 import { getProducts, saveProducts, getOrders, getSuppliers, syncSupplierStats, type Product, type Order, type Supplier } from '../lib/data-store';
+import { getSupplierProducts, createSupplierProduct, updateSupplierProduct } from '../lib/supplier-api-service';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -66,22 +67,25 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     return () => clearInterval(interval);
   }, [user]);
 
-  const loadData = () => {
-    const allProducts = getProducts();
-    const allOrders = getOrders();
-    
-    // Filter products for this supplier
-    const supplierProducts = allProducts.filter(p => p.supplier === user?.name);
-    setProducts(supplierProducts);
-    
-    // Filter orders that contain supplier's products
-    const supplierOrders = allOrders.filter(order => 
-      order.items.some(item => {
-        const product = allProducts.find(p => p.id === item.productId);
-        return product?.supplier === user?.name;
-      })
-    );
-    setOrders(supplierOrders);
+  const loadData = async () => {
+    try {
+      // Load products from real API
+      const supplierProducts = await getSupplierProducts();
+      setProducts(supplierProducts);
+      
+      // Load orders (keeping mock for now)
+      const allOrders = getOrders();
+      const supplierOrders = allOrders.filter(order => 
+        order.items.some(item => {
+          const product = supplierProducts.find((p: any) => p.id === item.productId);
+          return product;
+        })
+      );
+      setOrders(supplierOrders);
+    } catch (error) {
+      console.error('Failed to load supplier data:', error);
+      toast.error('Failed to load products');
+    }
   };
 
   const loadNotifications = () => {
@@ -706,7 +710,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                               {product.category}
                             </td>
                             <td className="px-6 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                              ${product.price.toFixed(2)}
+                              ${typeof product.price === 'number' ? product.price.toFixed(2) : parseFloat(product.price).toFixed(2)}
                             </td>
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-2">
@@ -724,14 +728,24 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                               </div>
                             </td>
                             <td className="px-6 py-4">
-                              <span className={`text-xs px-3 py-1 rounded-full border ${
-                                product.stock === 0 || product.status === 'out-of-stock' ? 'bg-red-500/10 text-red-600 border-red-500/20' :
-                                product.status === 'active' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
-                                'bg-gray-500/10 text-gray-600 border-gray-500/20'
-                              }`}>
-                                {product.stock === 0 || product.status === 'out-of-stock' ? 'Out of Stock' :
-                                 product.status === 'active' ? 'Active' : 'Inactive'}
-                              </span>
+                              <div className="flex flex-col gap-1">
+                                {/* Approval Status */}
+                                <span className={`text-xs px-3 py-1 rounded-full border inline-block w-fit ${
+                                  (product as any).approval_status === 'APPROVED' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
+                                  (product as any).approval_status === 'REJECTED' ? 'bg-red-500/10 text-red-600 border-red-500/20' :
+                                  'bg-yellow-500/10 text-yellow-600 border-yellow-500/20'
+                                }`}>
+                                  {(product as any).approval_status === 'APPROVED' ? '✓ Approved' :
+                                   (product as any).approval_status === 'REJECTED' ? '✗ Rejected' :
+                                   '⏳ Pending Approval'}
+                                </span>
+                                {/* Stock Status */}
+                                {product.stock === 0 && (
+                                  <span className="text-xs px-2 py-0.5 rounded bg-red-500/10 text-red-600 border border-red-500/20 inline-block w-fit">
+                                    Out of Stock
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="px-6 py-4 text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                               {product.sales || 0}

@@ -6,10 +6,8 @@ import {
   Clock, 
   Store, 
   Package,
-  User,
   Mail,
   Phone,
-  MapPin,
   Calendar,
   Tag,
   DollarSign,
@@ -22,14 +20,13 @@ import { toast } from 'sonner';
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
 
 interface Supplier {
-  supplier_id: number;
-  business_name: string;
-  contact_person: string;
+  id: number;
+  name: string;
   email: string;
   phone: string;
-  address?: string;
-  is_verified: boolean;
-  created_at: string;
+  approvalStatus: string;
+  joinedAt: string;
+  totalProducts: number;
 }
 
 interface Product {
@@ -90,9 +87,9 @@ export function PendingApproval() {
         });
         const data = await response.json();
         if (data.success) {
-          // Filter only unverified suppliers
-          const unverified = data.data.filter((s: Supplier) => !s.is_verified);
-          setPendingSuppliers(unverified);
+          // Filter only pending suppliers
+          const pending = data.data.filter((s: Supplier) => s.approvalStatus === 'pending');
+          setPendingSuppliers(pending);
         } else {
           toast.error(data.message || 'Failed to load pending suppliers');
         }
@@ -127,7 +124,7 @@ export function PendingApproval() {
         },
         body: JSON.stringify({
           id: supplierId,
-          is_verified: true
+          approvalStatus: 'APPROVED'
         })
       });
 
@@ -151,16 +148,21 @@ export function PendingApproval() {
 
     try {
       const token = getAdminToken();
-      const response = await fetch(`${API_BASE_URL}/admin/suppliers/delete.php?id=${supplierId}`, {
-        method: 'DELETE',
+      const response = await fetch(`${API_BASE_URL}/admin/suppliers/update.php`, {
+        method: 'PUT',
         headers: {
+          'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
-        }
+        },
+        body: JSON.stringify({
+          id: supplierId,
+          approvalStatus: 'REJECTED'
+        })
       });
 
       const data = await response.json();
       if (data.success) {
-        toast.success('Supplier rejected and removed');
+        toast.success('Supplier rejected');
         loadPendingItems();
         setSelectedSupplier(null);
       } else {
@@ -303,7 +305,7 @@ export function PendingApproval() {
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
               {pendingSuppliers.map((supplier) => (
                 <motion.div
-                  key={`supplier-${supplier.supplier_id}`}
+                  key={`supplier-${supplier.id}`}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="bg-card border border-border rounded-lg p-6 hover:shadow-lg transition-shadow"
@@ -318,7 +320,7 @@ export function PendingApproval() {
                           className="text-lg text-foreground font-medium"
                           style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                         >
-                          {supplier.business_name}
+                          {supplier.name}
                         </h3>
                         <div className="flex items-center space-x-1 text-xs text-yellow-600 mt-1">
                           <Clock className="w-3 h-3" />
@@ -330,26 +332,16 @@ export function PendingApproval() {
 
                   <div className="space-y-2 mb-4">
                     <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                      <User className="w-4 h-4" />
-                      <span>{supplier.contact_person}</span>
-                    </div>
-                    <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                       <Mail className="w-4 h-4" />
                       <span className="truncate">{supplier.email}</span>
                     </div>
                     <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                       <Phone className="w-4 h-4" />
-                      <span>{supplier.phone}</span>
+                      <span>{supplier.phone || 'N/A'}</span>
                     </div>
-                    {supplier.address && (
-                      <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                        <MapPin className="w-4 h-4" />
-                        <span className="truncate">{supplier.address}</span>
-                      </div>
-                    )}
                     <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                       <Calendar className="w-4 h-4" />
-                      <span>Applied: {new Date(supplier.created_at).toLocaleDateString()}</span>
+                      <span>Applied: {new Date(supplier.joinedAt).toLocaleDateString()}</span>
                     </div>
                   </div>
 
@@ -363,7 +355,7 @@ export function PendingApproval() {
                       <span>View</span>
                     </button>
                     <button
-                      onClick={() => handleApproveSupplier(supplier.supplier_id)}
+                      onClick={() => handleApproveSupplier(supplier.id)}
                       className="flex-1 flex items-center justify-center space-x-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     >
@@ -371,7 +363,7 @@ export function PendingApproval() {
                       <span>Approve</span>
                     </button>
                     <button
-                      onClick={() => handleRejectSupplier(supplier.supplier_id)}
+                      onClick={() => handleRejectSupplier(supplier.id)}
                       className="flex-1 flex items-center justify-center space-x-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     >
@@ -541,7 +533,7 @@ export function PendingApproval() {
                   </div>
                   <div>
                     <h4 className="text-xl text-foreground font-medium" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {selectedSupplier.business_name}
+                      {selectedSupplier.name}
                     </h4>
                     <div className="flex items-center space-x-2 text-sm text-yellow-600 mt-1">
                       <Clock className="w-4 h-4" />
@@ -551,14 +543,6 @@ export function PendingApproval() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm text-muted-foreground">Contact Person</label>
-                    <div className="flex items-center space-x-2 text-foreground">
-                      <User className="w-4 h-4" />
-                      <span>{selectedSupplier.contact_person}</span>
-                    </div>
-                  </div>
-
                   <div className="space-y-1">
                     <label className="text-sm text-muted-foreground">Email</label>
                     <div className="flex items-center space-x-2 text-foreground">
@@ -571,7 +555,7 @@ export function PendingApproval() {
                     <label className="text-sm text-muted-foreground">Phone</label>
                     <div className="flex items-center space-x-2 text-foreground">
                       <Phone className="w-4 h-4" />
-                      <span>{selectedSupplier.phone}</span>
+                      <span>{selectedSupplier.phone || 'N/A'}</span>
                     </div>
                   </div>
 
@@ -579,20 +563,18 @@ export function PendingApproval() {
                     <label className="text-sm text-muted-foreground">Registration Date</label>
                     <div className="flex items-center space-x-2 text-foreground">
                       <Calendar className="w-4 h-4" />
-                      <span>{new Date(selectedSupplier.created_at).toLocaleDateString()}</span>
+                      <span>{new Date(selectedSupplier.joinedAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-sm text-muted-foreground">Total Products</label>
+                    <div className="flex items-center space-x-2 text-foreground">
+                      <Package className="w-4 h-4" />
+                      <span>{selectedSupplier.totalProducts}</span>
                     </div>
                   </div>
                 </div>
-
-                {selectedSupplier.address && (
-                  <div className="space-y-1">
-                    <label className="text-sm text-muted-foreground">Address</label>
-                    <div className="flex items-center space-x-2 text-foreground">
-                      <MapPin className="w-4 h-4" />
-                      <span>{selectedSupplier.address}</span>
-                    </div>
-                  </div>
-                )}
 
                 <div className="flex space-x-3 pt-4 border-t border-border">
                   <button
@@ -604,7 +586,7 @@ export function PendingApproval() {
                   </button>
                   <button
                     onClick={() => {
-                      handleRejectSupplier(selectedSupplier.supplier_id);
+                      handleRejectSupplier(selectedSupplier.id);
                     }}
                     className="flex-1 flex items-center justify-center space-x-2 px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
@@ -614,7 +596,7 @@ export function PendingApproval() {
                   </button>
                   <button
                     onClick={() => {
-                      handleApproveSupplier(selectedSupplier.supplier_id);
+                      handleApproveSupplier(selectedSupplier.id);
                     }}
                     className="flex-1 flex items-center justify-center space-x-2 px-6 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}

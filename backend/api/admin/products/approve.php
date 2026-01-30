@@ -21,61 +21,55 @@ try {
     $auth = new Auth();
     $tokenData = $auth->verifyToken($token);
     
-    if (!$tokenData) {
-        Response::error('Invalid or expired token', 401);
-    }
-    
-    // Check if it's an admin token
-    if (!isset($tokenData['type']) || $tokenData['type'] !== 'admin') {
+    if (!$tokenData || $tokenData['type'] !== 'admin') {
         Response::error('Unauthorized - Admin access required', 401);
     }
     
-    $data = json_decode(file_get_contents('php://input'), true);
+    // Get input
+    $input = json_decode(file_get_contents('php://input'), true);
     
-    if (empty($data['product_id'])) {
+    if (empty($input['product_id'])) {
         Response::error('Product ID is required', 400);
     }
     
     $db = Database::getInstance()->getConnection();
     
-    // Get product and supplier information
+    // Get product and supplier info
     $stmt = $db->prepare("
-        SELECT p.*, s.user_id as supplier_user_id, p.product_name
+        SELECT p.product_id, p.product_name, s.user_id as supplier_user_id
         FROM products p
-        LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
+        JOIN supplier s ON p.supplier_id = s.supplier_id
         WHERE p.product_id = :product_id
     ");
-    $stmt->execute(['product_id' => $data['product_id']]);
-    $product = $stmt->fetch();
+    $stmt->execute(['product_id' => $input['product_id']]);
+    $product = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$product) {
         Response::error('Product not found', 404);
     }
     
-    // Update product status to APPROVED
+    // Update product approval status
     $stmt = $db->prepare("
         UPDATE products 
-        SET approval_status = 'APPROVED',
-            status = 'ACTIVE'
+        SET approval_status = 'APPROVED', status = 'ACTIVE'
         WHERE product_id = :product_id
     ");
-    $stmt->execute(['product_id' => $data['product_id']]);
+    $stmt->execute(['product_id' => $input['product_id']]);
     
     // Create notification for supplier
-    if ($product['supplier_user_id']) {
-        $stmt = $db->prepare("
-            INSERT INTO notifications (user_id, type, title, message, created_at)
-            VALUES (:user_id, 'PRODUCT_APPROVED', 'Product Approved', :message, NOW())
-        ");
-        $stmt->execute([
-            'user_id' => $product['supplier_user_id'],
-            'message' => 'Your product "' . $product['product_name'] . '" has been approved and is now live on the platform.'
-        ]);
-    }
+    $stmt = $db->prepare("
+        INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
+        VALUES (:user_id, 'PRODUCT_APPROVED', 'Product Approved', :message, 0, NOW())
+    ");
+    $message = 'Your product "' . $product['product_name'] . '" has been approved and is now live!';
+    $stmt->execute([
+        'user_id' => $product['supplier_user_id'],
+        'message' => $message
+    ]);
     
     Response::success([
-        'product_id' => $data['product_id'],
-        'status' => 'APPROVED'
+        'product_id' => $input['product_id'],
+        'approval_status' => 'APPROVED'
     ], 'Product approved successfully');
     
 } catch (Exception $e) {

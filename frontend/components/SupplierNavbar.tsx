@@ -62,7 +62,7 @@ export function SupplierNavbar({ currentPage, onNavigate }: SupplierNavbarProps)
             <motion.div
               whileHover={{ scale: 1.02 }}
               className="cursor-pointer flex-shrink-0"
-              onClick={() => onNavigate('supplier-dashboard')}
+              onClick={() => onNavigate('home')}
             >
               <span className="text-xl sm:text-2xl text-foreground tracking-tight whitespace-nowrap" style={{ fontFamily: 'Cormorant Garamond, serif', fontWeight: 600 }}>
                 Style Up <span className="text-primary text-base">Supplier</span>

@@ -40,20 +40,19 @@ try {
             p.price,
             p.original_price,
             p.discount_percentage,
-            p.stock_quantity as stock,
+            p.stock_quantity as quantity,
             p.description,
             p.status,
             p.approval_status,
             p.created_at,
-            c.category_name as category,
+            c.category_name,
             s.business_name as supplier_name,
-            u.email as supplier_email,
-            u.first_name as supplier_first_name,
-            u.last_name as supplier_last_name
+            s.supplier_id,
+            pi.image_url as main_image
         FROM products p
         LEFT JOIN category c ON p.category_id = c.category_id
         LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
-        LEFT JOIN users u ON s.user_id = u.user_id
+        LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
         WHERE p.approval_status = 'PENDING'
         ORDER BY p.created_at DESC
     ";

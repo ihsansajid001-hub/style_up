@@ -21,7 +21,7 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    // Get only approved products (products that appear on frontend)
+    // Get all products (approved, pending, rejected)
     $query = "
         SELECT 
             p.product_id,
@@ -37,11 +37,11 @@ try {
             p.created_at,
             c.category_name,
             s.business_name as supplier_name,
-            (SELECT image_url FROM product_images WHERE product_id = p.product_id AND is_primary = 1 LIMIT 1) as primary_image
+            pi.image_url as primary_image
         FROM products p
         LEFT JOIN category c ON p.category_id = c.category_id
         LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
-        WHERE p.approval_status = 'approved'
+        LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
         ORDER BY p.created_at DESC
     ";
     

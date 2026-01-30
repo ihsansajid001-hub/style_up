@@ -60,7 +60,7 @@ export function AdminNavbar({ onNavigate }: AdminNavbarProps) {
             <motion.div
               whileHover={{ scale: 1.02 }}
               className="cursor-pointer flex-shrink-0"
-              onClick={() => onNavigate('admin-dashboard')}
+              onClick={() => onNavigate('home')}
             >
               <span className="text-xl sm:text-2xl text-foreground tracking-tight whitespace-nowrap" style={{ fontFamily: 'Cormorant Garamond, serif', fontWeight: 600 }}>
                 Style Up <span className="text-primary text-base">Admin</span>

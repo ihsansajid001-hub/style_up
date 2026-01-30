@@ -39,6 +39,19 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
+    // Get customer_id from user_id
+    $customerSql = "SELECT customer_id FROM customer WHERE user_id = :user_id";
+    $customerStmt = $db->prepare($customerSql);
+    $customerStmt->bindParam(':user_id', $user_id);
+    $customerStmt->execute();
+    $customer = $customerStmt->fetch(PDO::FETCH_ASSOC);
+    
+    if (!$customer) {
+        Response::error('Customer profile not found', 404);
+    }
+    
+    $customer_id = $customer['customer_id'];
+    
     // Start transaction
     $db->beginTransaction();
     
@@ -49,38 +62,36 @@ try {
     }
     
     // Generate order number
-    $order_number = 'ORD-' . date('Ymd') . '-' . strtoupper(substr(md5(uniqid()), 0, 6));
+    $order_number = 'ORD-' . date('Y') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
     
-    // Prepare shipping address JSON
-    $shipping_address = json_encode([
-        'address_id' => $input['address_id']
-    ]);
+    // Get shipping method
+    $shipping_method = $input['shipping_method'] ?? 'Standard Shipping';
     
     // Insert order
-    $sql = "INSERT INTO orders (order_number, user_id, status, payment_status, payment_method, subtotal, total, shipping_address, created_at) 
-            VALUES (:order_number, :user_id, 'PENDING', 'PENDING', :payment_method, :subtotal, :total, :shipping_address, NOW())";
+    $sql = "INSERT INTO orders (order_number, customer_id, address_id, status, total_amount, shipping_method, order_date, created_at) 
+            VALUES (:order_number, :customer_id, :address_id, 'PENDING', :total_amount, :shipping_method, NOW(), NOW())";
     
     $stmt = $db->prepare($sql);
-    $payment_method = $input['payment_method'] ?? 'Cash on Delivery';
-    
     $stmt->bindParam(':order_number', $order_number);
-    $stmt->bindParam(':user_id', $user_id);
-    $stmt->bindParam(':payment_method', $payment_method);
-    $stmt->bindParam(':subtotal', $total_amount);
-    $stmt->bindParam(':total', $total_amount);
-    $stmt->bindParam(':shipping_address', $shipping_address);
+    $stmt->bindParam(':customer_id', $customer_id);
+    $stmt->bindParam(':address_id', $input['address_id']);
+    $stmt->bindParam(':total_amount', $total_amount);
+    $stmt->bindParam(':shipping_method', $shipping_method);
     $stmt->execute();
     
     $order_id = $db->lastInsertId();
     
+    // Track unique suppliers for notifications
+    $notified_suppliers = [];
+    
     // Insert order items
-    $sql = "INSERT INTO order_items (order_id, product_id, supplier_id, product_name, quantity, price, subtotal) 
-            VALUES (:order_id, :product_id, :supplier_id, :product_name, :quantity, :price, :subtotal)";
+    $sql = "INSERT INTO order_item (order_id, product_id, quantity, price) 
+            VALUES (:order_id, :product_id, :quantity, :price)";
     $stmt = $db->prepare($sql);
     
     foreach ($input['items'] as $item) {
-        // Get product details
-        $getProduct = $db->prepare("SELECT name, supplier_id FROM products WHERE id = :product_id");
+        // Get product details including supplier
+        $getProduct = $db->prepare("SELECT product_name, supplier_id FROM products WHERE product_id = :product_id");
         $getProduct->bindParam(':product_id', $item['product_id']);
         $getProduct->execute();
         $product = $getProduct->fetch(PDO::FETCH_ASSOC);
@@ -89,55 +100,48 @@ try {
             continue;
         }
         
-        $subtotal = $item['price'] * $item['quantity'];
-        
+        // Insert order item
         $stmt->bindParam(':order_id', $order_id);
         $stmt->bindParam(':product_id', $item['product_id']);
-        $stmt->bindParam(':supplier_id', $product['supplier_id']);
-        $stmt->bindParam(':product_name', $product['name']);
         $stmt->bindParam(':quantity', $item['quantity']);
         $stmt->bindParam(':price', $item['price']);
-        $stmt->bindParam(':subtotal', $subtotal);
         $stmt->execute();
         
         // Update product stock
-        $updateStock = $db->prepare("UPDATE products SET stock = stock - :quantity WHERE id = :product_id");
+        $updateStock = $db->prepare("UPDATE products SET stock_quantity = stock_quantity - :quantity WHERE product_id = :product_id");
         $updateStock->bindParam(':quantity', $item['quantity']);
         $updateStock->bindParam(':product_id', $item['product_id']);
         $updateStock->execute();
         
-        // Get supplier user_id for notification
-        $getSupplier = $db->prepare("SELECT user_id FROM suppliers WHERE id = :supplier_id");
-        $getSupplier->bindParam(':supplier_id', $product['supplier_id']);
-        $getSupplier->execute();
-        $supplier = $getSupplier->fetch(PDO::FETCH_ASSOC);
-        
-        if ($supplier) {
-            // Create notification for supplier
-            $notifSql = "INSERT INTO notifications (user_id, order_id, product_id, notification_type, message, is_read, created_at) 
-                         VALUES (:user_id, :order_id, :product_id, 'NEW_ORDER', :message, FALSE, NOW())";
-            $notifStmt = $db->prepare($notifSql);
-            $message = "New order #{$order_number} for your product";
-            $notifStmt->bindParam(':user_id', $supplier['user_id']);
-            $notifStmt->bindParam(':order_id', $order_id);
-            $notifStmt->bindParam(':product_id', $item['product_id']);
-            $notifStmt->bindParam(':message', $message);
-            $notifStmt->execute();
+        // Get supplier user_id for notification (only once per supplier)
+        if (!in_array($product['supplier_id'], $notified_suppliers)) {
+            $getSupplier = $db->prepare("SELECT user_id FROM supplier WHERE supplier_id = :supplier_id");
+            $getSupplier->bindParam(':supplier_id', $product['supplier_id']);
+            $getSupplier->execute();
+            $supplier = $getSupplier->fetch(PDO::FETCH_ASSOC);
+            
+            if ($supplier) {
+                // Create notification for supplier
+                $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
+                             VALUES (:user_id, 'NEW_ORDER', 'New Order Received', :message, 0, NOW())";
+                $notifStmt = $db->prepare($notifSql);
+                $message = "New order #{$order_number} has been placed with your products!";
+                $notifStmt->bindParam(':user_id', $supplier['user_id']);
+                $notifStmt->bindParam(':message', $message);
+                $notifStmt->execute();
+                
+                // Mark this supplier as notified
+                $notified_suppliers[] = $product['supplier_id'];
+            }
         }
     }
     
-    // Clear cart items
-    $clearCart = $db->prepare("DELETE FROM cart_items WHERE user_id = :user_id");
-    $clearCart->bindParam(':user_id', $user_id);
-    $clearCart->execute();
-    
     // Create notification for customer
-    $notifSql = "INSERT INTO notifications (user_id, order_id, notification_type, message, is_read, created_at) 
-                 VALUES (:user_id, :order_id, 'ORDER_PLACED', :message, FALSE, NOW())";
+    $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
+                 VALUES (:user_id, 'ORDER_PLACED', 'Order Placed Successfully', :message, 0, NOW())";
     $notifStmt = $db->prepare($notifSql);
-    $message = "Your order #{$order_number} has been placed successfully";
+    $message = "Your order #{$order_number} has been placed successfully!";
     $notifStmt->bindParam(':user_id', $user_id);
-    $notifStmt->bindParam(':order_id', $order_id);
     $notifStmt->bindParam(':message', $message);
     $notifStmt->execute();
     

@@ -21,63 +21,56 @@ try {
     $auth = new Auth();
     $tokenData = $auth->verifyToken($token);
     
-    if (!$tokenData) {
-        Response::error('Invalid or expired token', 401);
-    }
-    
-    // Check if it's an admin token
-    if (!isset($tokenData['type']) || $tokenData['type'] !== 'admin') {
+    if (!$tokenData || $tokenData['type'] !== 'admin') {
         Response::error('Unauthorized - Admin access required', 401);
     }
     
-    $data = json_decode(file_get_contents('php://input'), true);
+    // Get input
+    $input = json_decode(file_get_contents('php://input'), true);
     
-    if (empty($data['product_id'])) {
+    if (empty($input['product_id'])) {
         Response::error('Product ID is required', 400);
     }
     
     $db = Database::getInstance()->getConnection();
     
-    // Get product and supplier information
+    // Get product and supplier info
     $stmt = $db->prepare("
-        SELECT p.*, s.user_id as supplier_user_id, p.name as product_name
+        SELECT p.product_id, p.product_name, s.user_id as supplier_user_id
         FROM products p
-        LEFT JOIN suppliers s ON p.supplier_id = s.id
-        WHERE p.id = :product_id
+        JOIN supplier s ON p.supplier_id = s.supplier_id
+        WHERE p.product_id = :product_id
     ");
-    $stmt->execute(['product_id' => $data['product_id']]);
-    $product = $stmt->fetch();
+    $stmt->execute(['product_id' => $input['product_id']]);
+    $product = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$product) {
         Response::error('Product not found', 404);
     }
     
-    // Update product status to REJECTED
+    // Update product approval status
     $stmt = $db->prepare("
         UPDATE products 
-        SET approval_status = 'REJECTED',
-            is_active = FALSE,
-            updated_at = NOW()
-        WHERE id = :product_id
+        SET approval_status = 'REJECTED', status = 'INACTIVE'
+        WHERE product_id = :product_id
     ");
-    $stmt->execute(['product_id' => $data['product_id']]);
+    $stmt->execute(['product_id' => $input['product_id']]);
     
     // Create notification for supplier
-    if ($product['supplier_user_id']) {
-        $reason = $data['reason'] ?? 'Please review and resubmit.';
-        $stmt = $db->prepare("
-            INSERT INTO notifications (user_id, type, title, message, created_at)
-            VALUES (:user_id, 'PRODUCT_REJECTED', 'Product Rejected', :message, NOW())
-        ");
-        $stmt->execute([
-            'user_id' => $product['supplier_user_id'],
-            'message' => 'Your product "' . $product['product_name'] . '" has been rejected. Reason: ' . $reason
-        ]);
-    }
+    $reason = $input['reason'] ?? 'Your product did not meet our quality standards.';
+    $stmt = $db->prepare("
+        INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
+        VALUES (:user_id, 'PRODUCT_REJECTED', 'Product Rejected', :message, 0, NOW())
+    ");
+    $message = 'Your product "' . $product['product_name'] . '" has been rejected. Reason: ' . $reason;
+    $stmt->execute([
+        'user_id' => $product['supplier_user_id'],
+        'message' => $message
+    ]);
     
     Response::success([
-        'product_id' => $data['product_id'],
-        'status' => 'REJECTED'
+        'product_id' => $input['product_id'],
+        'approval_status' => 'REJECTED'
     ], 'Product rejected successfully');
     
 } catch (Exception $e) {

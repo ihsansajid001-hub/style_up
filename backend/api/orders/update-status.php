@@ -73,11 +73,35 @@ try {
     // Start transaction
     $db->beginTransaction();
     
-    // Update order status
-    $sql = "UPDATE orders SET status = :status WHERE order_id = :order_id";
-    $stmt = $db->prepare($sql);
-    $stmt->bindParam(':status', $input['status']);
-    $stmt->bindParam(':order_id', $input['order_id']);
+    // Prepare comment/reason based on status
+    $comment = $input['comment'] ?? $input['reason'] ?? null;
+    
+    // Update order status with comment
+    if ($input['status'] === 'CANCELLED' && $comment) {
+        $sql = "UPDATE orders SET status = :status, cancellation_reason = :comment WHERE order_id = :order_id";
+        $stmt = $db->prepare($sql);
+        $stmt->bindParam(':status', $input['status']);
+        $stmt->bindParam(':comment', $comment);
+        $stmt->bindParam(':order_id', $input['order_id']);
+    } elseif ($input['status'] === 'REFUNDED' && $comment) {
+        $sql = "UPDATE orders SET status = :status, refund_reason = :comment WHERE order_id = :order_id";
+        $stmt = $db->prepare($sql);
+        $stmt->bindParam(':status', $input['status']);
+        $stmt->bindParam(':comment', $comment);
+        $stmt->bindParam(':order_id', $input['order_id']);
+    } else {
+        $sql = "UPDATE orders SET status = :status";
+        if ($comment) {
+            $sql .= ", supplier_notes = :comment";
+        }
+        $sql .= " WHERE order_id = :order_id";
+        $stmt = $db->prepare($sql);
+        $stmt->bindParam(':status', $input['status']);
+        if ($comment) {
+            $stmt->bindParam(':comment', $comment);
+        }
+        $stmt->bindParam(':order_id', $input['order_id']);
+    }
     $stmt->execute();
     
     // Get order details for notification
@@ -91,8 +115,8 @@ try {
     $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
     
     // Create notification for customer
-    $notifSql = "INSERT INTO notifications (user_id, order_id, notification_type, message, is_read, created_at) 
-                 VALUES (:user_id, :order_id, 'ORDER_STATUS_UPDATE', :message, FALSE, NOW())";
+    $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
+                 VALUES (:user_id, :type, :title, :message, 0, NOW())";
     $notifStmt = $db->prepare($notifSql);
     
     $status_messages = [
@@ -105,8 +129,23 @@ try {
     
     $message = $status_messages[$input['status']] ?? 'Your order status has been updated';
     
+    // Add comment/reason to message if provided
+    if ($comment) {
+        if ($input['status'] === 'CANCELLED') {
+            $message .= '. Reason: ' . $comment;
+        } elseif ($input['status'] === 'REFUNDED') {
+            $message .= '. Reason: ' . $comment;
+        } else {
+            $message .= '. Note: ' . $comment;
+        }
+    }
+    
+    $title = 'Order Status Update';
+    $type = 'ORDER_STATUS_UPDATE';
+    
     $notifStmt->bindParam(':user_id', $order['customer_user_id']);
-    $notifStmt->bindParam(':order_id', $input['order_id']);
+    $notifStmt->bindParam(':type', $type);
+    $notifStmt->bindParam(':title', $title);
     $notifStmt->bindParam(':message', $message);
     $notifStmt->execute();
     

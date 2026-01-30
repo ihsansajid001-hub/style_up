@@ -38,6 +38,7 @@ export function SupplierOrderManagement() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
+  const [statusComment, setStatusComment] = useState<{ [key: number]: string }>({});
 
   useEffect(() => {
     loadOrders();
@@ -61,7 +62,8 @@ export function SupplierOrderManagement() {
   const handleStatusUpdate = async (orderId: number, newStatus: string) => {
     try {
       setUpdatingOrderId(orderId);
-      const response = await updateOrderStatus(orderId, newStatus);
+      const comment = statusComment[orderId] || '';
+      const response = await updateOrderStatus(orderId, newStatus, comment);
       
       if (response.success) {
         toast.success('Order status updated successfully');
@@ -71,6 +73,8 @@ export function SupplierOrderManagement() {
             ? { ...order, status: newStatus }
             : order
         ));
+        // Clear comment
+        setStatusComment(prev => ({ ...prev, [orderId]: '' }));
       }
     } catch (error: any) {
       console.error('Failed to update order status:', error);
@@ -361,7 +365,7 @@ export function SupplierOrderManagement() {
                       </div>
 
                       {/* Status Update Actions */}
-                      {order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && (
+                      {order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && order.status !== 'REFUNDED' && (
                         <div>
                           <h4 
                             className="text-lg font-semibold text-foreground mb-3"
@@ -369,6 +373,25 @@ export function SupplierOrderManagement() {
                           >
                             Update Order Status
                           </h4>
+                          
+                          {/* Comment/Reason Input */}
+                          <div className="mb-4">
+                            <label 
+                              className="block text-sm text-muted-foreground mb-2"
+                              style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                            >
+                              Add a note or reason (optional)
+                            </label>
+                            <textarea
+                              value={statusComment[order.order_id] || ''}
+                              onChange={(e) => setStatusComment(prev => ({ ...prev, [order.order_id]: e.target.value }))}
+                              placeholder="e.g., Shipped via FedEx, tracking: 123456789"
+                              className="w-full px-4 py-2 rounded-lg bg-secondary/30 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                              style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                              rows={2}
+                            />
+                          </div>
+
                           <div className="flex flex-wrap gap-3">
                             {order.status === 'PENDING' && (
                               <button
@@ -404,15 +427,26 @@ export function SupplierOrderManagement() {
                               </button>
                             )}
                             {(order.status === 'PENDING' || order.status === 'PROCESSING') && (
-                              <button
-                                onClick={() => handleStatusUpdate(order.order_id, 'CANCELLED')}
-                                disabled={updatingOrderId === order.order_id}
-                                className="flex items-center space-x-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50"
-                                style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                              >
-                                <X className="w-4 h-4" />
-                                <span>Cancel Order</span>
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => handleStatusUpdate(order.order_id, 'CANCELLED')}
+                                  disabled={updatingOrderId === order.order_id}
+                                  className="flex items-center space-x-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50"
+                                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                >
+                                  <X className="w-4 h-4" />
+                                  <span>Cancel Order</span>
+                                </button>
+                                <button
+                                  onClick={() => handleStatusUpdate(order.order_id, 'REFUNDED')}
+                                  disabled={updatingOrderId === order.order_id}
+                                  className="flex items-center space-x-2 px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors disabled:opacity-50"
+                                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                >
+                                  <X className="w-4 h-4" />
+                                  <span>Refund Order</span>
+                                </button>
+                              </>
                             )}
                           </div>
                         </div>

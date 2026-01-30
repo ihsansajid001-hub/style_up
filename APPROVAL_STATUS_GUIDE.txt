@@ -1,0 +1,70 @@
+========================================
+PRODUCT APPROVAL STATUS GUIDE
+========================================
+
+SUPPLIER VIEW (Products Tab):
+========================================
+
+Status Badges You'll See:
+
+⏳ Pending Approval (Yellow)
+   - Product is waiting for admin review
+   - Not visible to customers yet
+   - You can edit or delete it
+
+✓ Approved (Green)
+   - Product was approved by admin
+   - Now visible to customers
+   - Customers can buy it
+
+✗ Rejected (Red)
+   - Product was rejected by admin
+   - Not visible to customers
+   - Check rejection reason
+   - You can edit and resubmit
+
+ADMIN VIEW (Pending Approval Tab):
+========================================
+
+You'll see all products with:
+- PENDING status (yellow badge)
+- Product details
+- Supplier information
+
+Actions:
+- ✓ Approve → Makes product live
+- ✗ Reject → Rejects with reason
+
+WORKFLOW:
+========================================
+
+1. Supplier adds product
+   ↓
+2. Status: ⏳ PENDING
+   ↓
+3. Admin reviews
+   ↓
+4. Admin clicks Approve or Reject
+   ↓
+5. Status changes to ✓ APPROVED or ✗ REJECTED
+   ↓
+6. Supplier sees updated status
+
+TESTING:
+========================================
+
+Supplier Test:
+1. Login as supplier@styleup.com
+2. Add a new product
+3. See "⏳ Pending Approval"
+
+Admin Test:
+1. Login as admin@styleup.com
+2. Go to "Pending Approval"
+3. Click Approve or Reject
+
+Supplier Check:
+1. Refresh page
+2. See status changed!
+
+========================================

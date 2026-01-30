@@ -22,6 +22,9 @@ interface Order {
   state: string;
   postal_code: string;
   country: string;
+  cancellation_reason?: string;
+  refund_reason?: string;
+  supplier_notes?: string;
   items: Array<{
     order_item_id: number;
     quantity: number;
@@ -362,21 +365,77 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                             <Clock className="w-5 h-5" />
                             <span>Order Status</span>
                           </h4>
-                          <div className="flex items-center space-x-2">
-                            <div className={`px-4 py-2 rounded-lg ${getStatusColor(order.status)}`}>
-                              {order.status}
+                          <div className="space-y-3">
+                            <div className="flex items-center space-x-2">
+                              <div className={`px-4 py-2 rounded-lg ${getStatusColor(order.status)}`}>
+                                {order.status}
+                              </div>
+                              <p 
+                                className="text-sm text-muted-foreground"
+                                style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                              >
+                                {order.status === 'PENDING' && 'Your order is being prepared'}
+                                {order.status === 'PROCESSING' && 'Your order is being processed by the supplier'}
+                                {order.status === 'SHIPPED' && 'Your order is on its way'}
+                                {order.status === 'DELIVERED' && 'Your order has been delivered'}
+                                {order.status === 'CANCELLED' && 'This order was cancelled'}
+                                {order.status === 'REFUNDED' && 'This order was refunded'}
+                              </p>
                             </div>
-                            <p 
-                              className="text-sm text-muted-foreground"
-                              style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                            >
-                              {order.status === 'PENDING' && 'Your order is being prepared'}
-                              {order.status === 'PROCESSING' && 'Your order is being processed by the supplier'}
-                              {order.status === 'SHIPPED' && 'Your order is on its way'}
-                              {order.status === 'DELIVERED' && 'Your order has been delivered'}
-                              {order.status === 'CANCELLED' && 'This order was cancelled'}
-                              {order.status === 'REFUNDED' && 'This order was refunded'}
-                            </p>
+
+                            {/* Display cancellation reason */}
+                            {order.status === 'CANCELLED' && order.cancellation_reason && (
+                              <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                                <p 
+                                  className="text-sm font-semibold text-red-800 dark:text-red-400 mb-1"
+                                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                                >
+                                  Cancellation Reason:
+                                </p>
+                                <p 
+                                  className="text-sm text-red-700 dark:text-red-300"
+                                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                >
+                                  {order.cancellation_reason}
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Display refund reason */}
+                            {order.status === 'REFUNDED' && order.refund_reason && (
+                              <div className="p-4 bg-gray-50 dark:bg-gray-900/20 border border-gray-200 dark:border-gray-800 rounded-lg">
+                                <p 
+                                  className="text-sm font-semibold text-gray-800 dark:text-gray-400 mb-1"
+                                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                                >
+                                  Refund Reason:
+                                </p>
+                                <p 
+                                  className="text-sm text-gray-700 dark:text-gray-300"
+                                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                >
+                                  {order.refund_reason}
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Display supplier notes */}
+                            {order.supplier_notes && (
+                              <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                                <p 
+                                  className="text-sm font-semibold text-blue-800 dark:text-blue-400 mb-1"
+                                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                                >
+                                  Supplier Note:
+                                </p>
+                                <p 
+                                  className="text-sm text-blue-700 dark:text-blue-300"
+                                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                >
+                                  {order.supplier_notes}
+                                </p>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

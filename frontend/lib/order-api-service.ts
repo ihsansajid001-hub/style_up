@@ -70,12 +70,13 @@ export async function getSupplierOrders() {
 }
 
 // Update order status (supplier only)
-export async function updateOrderStatus(orderId: number, status: string) {
+export async function updateOrderStatus(orderId: number, status: string, comment?: string) {
   return apiRequest('/orders/update-status.php', {
     method: 'PUT',
     body: JSON.stringify({
       order_id: orderId,
       status: status,
+      ...(comment && { comment }),
     }),
   });
 }

@@ -1,4 +1,9 @@
 <?php
+// Prevent caching
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
+
 require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
@@ -28,31 +33,61 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    // Get all orders for this user
+    // First, get the customer_id from the user_id
+    $customerSql = "SELECT customer_id FROM customer WHERE user_id = :user_id";
+    $customerStmt = $db->prepare($customerSql);
+    $customerStmt->bindParam(':user_id', $user_id);
+    $customerStmt->execute();
+    $customer = $customerStmt->fetch(PDO::FETCH_ASSOC);
+    
+    if (!$customer) {
+        Response::success([], 'No customer profile found');
+    }
+    
+    $customer_id = $customer['customer_id'];
+    
+    // Get all orders for this customer
     $sql = "SELECT 
-                o.id as order_id,
+                o.order_id,
                 o.order_number,
-                o.created_at as order_date,
-                o.total as total_amount,
+                o.order_date,
+                o.total_amount,
                 o.status,
-                o.payment_method as shipping_method,
+                o.shipping_method,
                 o.created_at,
-                o.shipping_address
+                o.customer_id,
+                o.address_id,
+                o.cancellation_reason,
+                o.refund_reason,
+                o.supplier_notes
             FROM orders o
-            WHERE o.user_id = :user_id
+            WHERE o.customer_id = :customer_id
             ORDER BY o.created_at DESC";
     
     $stmt = $db->prepare($sql);
-    $stmt->bindParam(':user_id', $user_id);
+    $stmt->bindParam(':customer_id', $customer_id);
     $stmt->execute();
     
     $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Parse shipping address and get items for each order
     foreach ($orders as &$order) {
-        // Parse shipping address JSON
-        if ($order['shipping_address']) {
-            $address_data = json_decode($order['shipping_address'], true);
+        // Get address details if address_id exists
+        if ($order['address_id']) {
+            $addressSql = "SELECT * FROM address WHERE address_id = :address_id";
+            $addressStmt = $db->prepare($addressSql);
+            $addressStmt->bindParam(':address_id', $order['address_id']);
+            $addressStmt->execute();
+            $address = $addressStmt->fetch(PDO::FETCH_ASSOC);
+            
+            if ($address) {
+                $order['address_line'] = $address['address_line'] ?? '';
+                $order['city'] = $address['city'] ?? '';
+                $order['state'] = $address['state'] ?? '';
+                $order['postal_code'] = $address['postal_code'] ?? '';
+                $order['country'] = $address['country'] ?? '';
+            }
+        } else {
             $order['address_line'] = '';
             $order['city'] = '';
             $order['state'] = '';
@@ -61,18 +96,16 @@ try {
         }
         
         $itemsSql = "SELECT 
-                        oi.id as order_item_id,
+                        oi.order_item_id,
                         oi.quantity,
                         oi.price,
                         oi.product_id,
-                        oi.product_name,
+                        p.product_name,
                         p.description,
-                        p.image_url,
-                        oi.supplier_id,
-                        s.business_name as supplier_name
-                     FROM order_items oi
-                     LEFT JOIN products p ON oi.product_id = p.id
-                     LEFT JOIN suppliers s ON oi.supplier_id = s.id
+                        pi.image_url
+                     FROM order_item oi
+                     LEFT JOIN products p ON oi.product_id = p.product_id
+                     LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
                      WHERE oi.order_id = :order_id";
         
         $itemsStmt = $db->prepare($itemsSql);
