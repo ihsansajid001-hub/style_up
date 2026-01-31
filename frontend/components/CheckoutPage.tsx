@@ -6,6 +6,7 @@ import { useCart } from '../lib/cart-context';
 import { toast } from 'sonner';
 import { addOrder, type OrderItem } from '../lib/data-store';
 import { createOrder as createOrderInHistory } from '../lib/real-orders';
+import { createOrder } from '../lib/order-api-service';
 
 interface Address {
   id: string;
@@ -131,83 +132,109 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
 
     setIsProcessing(true);
 
-    // Simulate payment processing
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    try {
+      // Simulate payment processing
+      await new Promise(resolve => setTimeout(resolve, 1000));
 
-    // Create order in data-store
-    const orderItems: OrderItem[] = items.map(item => ({
-      productId: item.id.toString(),
-      productName: item.name,
-      productImage: item.image,
-      quantity: item.quantity,
-      price: item.price,
-      total: item.price * item.quantity
-    }));
+      // Prepare order data for backend API
+      const orderData = {
+        items: items.map(item => ({
+          product_id: parseInt(item.id),
+          quantity: item.quantity,
+          price: item.price
+        })),
+        address: {
+          address_line: `${selectedAddress.addressLine1}${selectedAddress.addressLine2 ? ', ' + selectedAddress.addressLine2 : ''}`,
+          city: selectedAddress.city,
+          state: selectedAddress.state,
+          postal_code: selectedAddress.zipCode,
+          country: selectedAddress.country
+        },
+        shipping_method: 'Standard Shipping'
+      };
 
-    const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    const shipping = 15.00;
-    const tax = subtotal * 0.0875; // 8.75% tax
-    const orderTotal = subtotal + shipping + tax;
+      // Create order in backend database
+      const response = await createOrder(orderData);
 
-    const orderNumber = 'ORD-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-6);
+      if (response.success) {
+        const orderNumber = response.data.order_number;
+        
+        // Also save to local storage for backward compatibility
+        const orderItems: OrderItem[] = items.map(item => ({
+          productId: item.id.toString(),
+          productName: item.name,
+          productImage: item.image,
+          quantity: item.quantity,
+          price: item.price,
+          total: item.price * item.quantity
+        }));
 
-    const newOrder = {
-      id: 'ord_' + Date.now(),
-      orderNumber: orderNumber,
-      date: new Date().toISOString(),
-      status: 'pending' as const,
-      paymentStatus: 'paid' as const,
-      items: orderItems,
-      subtotal,
-      shipping,
-      tax,
-      total: orderTotal,
-      shippingAddress: {
-        fullName: selectedAddress.fullName,
-        phone: selectedAddress.phone,
-        addressLine1: selectedAddress.addressLine1,
-        addressLine2: selectedAddress.addressLine2,
-        city: selectedAddress.city,
-        state: selectedAddress.state,
-        zipCode: selectedAddress.zipCode,
-        country: selectedAddress.country
-      },
-      userId: user.id
-    };
+        const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        const shipping = 15.00;
+        const tax = subtotal * 0.0875;
+        const orderTotal = subtotal + shipping + tax;
 
-    // Save order to data-store for admin dashboard (this will auto-update product sales and stock)
-    addOrder(newOrder);
-    
-    // Also save to user order history with proper format
-    createOrderInHistory({
-      userId: user.id,
-      items: items.map(item => ({
-        id: item.id.toString(),
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-        image: item.image,
-        size: item.selectedSize,
-        color: item.selectedColor
-      })),
-      total: orderTotal,
-      status: 'pending',
-      paymentStatus: 'paid',
-      shippingAddress: {
-        name: selectedAddress.fullName,
-        address: `${selectedAddress.addressLine1}${selectedAddress.addressLine2 ? ', ' + selectedAddress.addressLine2 : ''}`,
-        city: selectedAddress.city,
-        zipCode: selectedAddress.zipCode,
-        phone: selectedAddress.phone
+        const newOrder = {
+          id: 'ord_' + Date.now(),
+          orderNumber: orderNumber,
+          date: new Date().toISOString(),
+          status: 'pending' as const,
+          paymentStatus: 'paid' as const,
+          items: orderItems,
+          subtotal,
+          shipping,
+          tax,
+          total: orderTotal,
+          shippingAddress: {
+            fullName: selectedAddress.fullName,
+            phone: selectedAddress.phone,
+            addressLine1: selectedAddress.addressLine1,
+            addressLine2: selectedAddress.addressLine2,
+            city: selectedAddress.city,
+            state: selectedAddress.state,
+            zipCode: selectedAddress.zipCode,
+            country: selectedAddress.country
+          },
+          userId: user.id
+        };
+
+        addOrder(newOrder);
+        createOrderInHistory({
+          userId: user.id,
+          items: items.map(item => ({
+            id: item.id.toString(),
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+            image: item.image,
+            size: item.selectedSize,
+            color: item.selectedColor
+          })),
+          total: orderTotal,
+          status: 'pending',
+          paymentStatus: 'paid',
+          shippingAddress: {
+            name: selectedAddress.fullName,
+            address: `${selectedAddress.addressLine1}${selectedAddress.addressLine2 ? ', ' + selectedAddress.addressLine2 : ''}`,
+            city: selectedAddress.city,
+            zipCode: selectedAddress.zipCode,
+            phone: selectedAddress.phone
+          }
+        });
+        
+        setOrderNumber(orderNumber);
+        clearCart();
+        setStep(3);
+        toast.success('Order placed successfully!');
+      } else {
+        toast.error(response.message || 'Failed to place order');
       }
-    });
-    
-    setOrderNumber(orderNumber);
-
-    setIsProcessing(false);
-    clearCart();
-    setStep(3);
-    toast.success('Order placed successfully!');
+    } catch (error: any) {
+      console.error('Order creation error:', error);
+      toast.error(error.message || 'Failed to place order. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   if (!user) {

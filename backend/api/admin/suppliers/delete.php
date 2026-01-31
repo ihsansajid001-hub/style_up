@@ -15,7 +15,8 @@ try {
     $token = str_replace('Bearer ', '', $token);
     
     $auth = new Auth();
-    if (!$auth->verifyAdminToken($token)) {
+    $adminData = $auth->verifyAdminToken($token);
+    if (!$adminData) {
         Response::error('Unauthorized', 401);
     }
     
@@ -31,7 +32,7 @@ try {
     $db->beginTransaction();
     
     try {
-        // Get user_id before deleting supplier
+        // Get user_id before soft deleting supplier
         $stmt = $db->prepare("SELECT user_id FROM supplier WHERE supplier_id = :supplier_id");
         $stmt->execute(['supplier_id' => $supplierId]);
         $supplier = $stmt->fetch();
@@ -40,16 +41,23 @@ try {
             throw new Exception('Supplier not found');
         }
         
-        // Delete supplier (this will cascade to products due to foreign key)
-        $stmt = $db->prepare("DELETE FROM supplier WHERE supplier_id = :supplier_id");
+        // Move to trash (soft delete)
+        $stmt = $db->prepare("INSERT INTO trash (user_id, deleted_by, delete_date) VALUES (:user_id, :admin_id, NOW())");
+        $stmt->execute([
+            'user_id' => $supplier['user_id'],
+            'admin_id' => $adminData['user_id']
+        ]);
+        
+        // Mark supplier as rejected (soft delete)
+        $stmt = $db->prepare("UPDATE supplier SET approval_status = 'REJECTED' WHERE supplier_id = :supplier_id");
         $stmt->execute(['supplier_id' => $supplierId]);
         
-        // Delete user account
-        $stmt = $db->prepare("DELETE FROM users WHERE user_id = :user_id");
+        // Mark user as inactive
+        $stmt = $db->prepare("UPDATE users SET status = 'INACTIVE' WHERE user_id = :user_id");
         $stmt->execute(['user_id' => $supplier['user_id']]);
         
         $db->commit();
-        Response::success(['id' => $supplierId], 'Supplier deleted successfully');
+        Response::success(['id' => $supplierId], 'Supplier moved to trash successfully');
         
     } catch (Exception $e) {
         $db->rollBack();

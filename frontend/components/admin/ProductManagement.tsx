@@ -168,18 +168,11 @@ export function ProductManagement() {
     try {
       const productToDelete = deletingProduct;
       
-      // Add to trash
-      addToTrash({
-        id: productToDelete.id,
-        type: 'product',
-        name: productToDelete.name,
-        category: productToDelete.category,
-        originalData: productToDelete,
-      });
-      
-      // Delete product with reason (will send notification to supplier)
+      // Delete product with reason (backend will move to trash and notify supplier)
       await deleteProduct(productToDelete.id, deleteReason);
-      await loadProducts(); // Reload from database
+      
+      // Reload products from database
+      await loadProducts();
       
       toast.success('Product deleted and supplier notified');
       setDeletingProduct(null);

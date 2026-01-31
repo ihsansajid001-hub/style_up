@@ -53,28 +53,12 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
     ...decorationProducts.map(p => ({ ...p, type: 'decorations' }))
   ];
 
-  // Build available categories list - combine mock categories with database categories
-  const availableCategories = ['all'];
+  // Build available categories list - use ONLY database categories
+  const availableCategories = ['All'];
   
-  if (selectedType === 'all') {
-    // Show all categories from both mock data and database
-    availableCategories.push(...categories.fashion.slice(1), ...categories.decorations.slice(1));
-    if (dbCategories.length > 0) {
-      dbCategories.forEach(cat => {
-        if (!availableCategories.includes(cat.name.toLowerCase())) {
-          availableCategories.push(cat.name);
-        }
-      });
-    }
-  } else if (selectedType === 'fashion') {
-    availableCategories.push(...categories.fashion.slice(1));
-  } else if (selectedType === 'decorations') {
-    availableCategories.push(...categories.decorations.slice(1));
-  } else {
-    // For database categories, show all
-    if (dbCategories.length > 0) {
-      availableCategories.push(...dbCategories.map(cat => cat.name));
-    }
+  // Add all database categories
+  if (dbCategories.length > 0) {
+    availableCategories.push(...dbCategories.map(cat => cat.name));
   }
 
   // Filter products
@@ -171,8 +155,8 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
               </h3>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Category Filter */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Category Filter - Using Database Categories Only */}
               <div className="space-y-3">
                 <label 
                   className="text-sm text-muted-foreground uppercase tracking-wide"
@@ -184,93 +168,29 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
                   {availableCategories.map((category) => (
                     <motion.button
                       key={category}
-                      onClick={() => setSelectedCategory(category)}
+                      onClick={() => {
+                        if (category === 'All') {
+                          setSelectedCategory('all');
+                          setSelectedType('all');
+                        } else {
+                          const dbCat = dbCategories.find(c => c.name === category);
+                          if (dbCat) {
+                            setSelectedType(dbCat.slug);
+                            setSelectedCategory('all');
+                          }
+                        }
+                      }}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                       className={`px-4 py-2 rounded-full capitalize transition-colors ${
-                        selectedCategory === category
+                        (category === 'All' && selectedType === 'all') ||
+                        (dbCategories.find(c => c.name === category)?.slug === selectedType)
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-secondary text-foreground hover:bg-accent'
                       }`}
                       style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                     >
                       {category}
-                    </motion.button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Product Type Filter */}
-              <div className="space-y-3">
-                <label 
-                  className="text-sm text-muted-foreground uppercase tracking-wide"
-                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                >
-                  Product Type
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <motion.button
-                    onClick={() => {
-                      setSelectedType('all');
-                      setSelectedCategory('all');
-                    }}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className={`px-4 py-2 rounded-full capitalize transition-colors ${
-                      selectedType === 'all'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-secondary text-foreground hover:bg-accent'
-                    }`}
-                    style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                  >
-                    All Products
-                  </motion.button>
-                  
-                  {/* Mock categories */}
-                  {[
-                    { value: 'decorations', label: 'Decorations' },
-                    { value: 'furniture', label: 'Furniture' },
-                    { value: 'fashion', label: 'Fashion' },
-                    { value: 'accessories', label: 'Accessories' },
-                    { value: 'paintings', label: 'Paintings' },
-                  ].map((type) => (
-                    <motion.button
-                      key={type.value}
-                      onClick={() => {
-                        setSelectedType(type.value);
-                        setSelectedCategory('all');
-                      }}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      className={`px-4 py-2 rounded-full capitalize transition-colors ${
-                        selectedType === type.value
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-secondary text-foreground hover:bg-accent'
-                      }`}
-                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                    >
-                      {type.label}
-                    </motion.button>
-                  ))}
-                  
-                  {/* Database categories */}
-                  {dbCategories.map((cat) => (
-                    <motion.button
-                      key={cat.slug}
-                      onClick={() => {
-                        setSelectedType(cat.slug);
-                        setSelectedCategory('all');
-                      }}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      className={`px-4 py-2 rounded-full capitalize transition-colors ${
-                        selectedType === cat.slug
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-secondary text-foreground hover:bg-accent'
-                      }`}
-                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                    >
-                      {cat.name}
                     </motion.button>
                   ))}
                 </div>

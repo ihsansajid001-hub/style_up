@@ -47,6 +47,8 @@ try {
     
     // Handle image upload if base64 data is provided
     $imageUrl = null;
+    $uploadedImages = [];
+    
     if (!empty($data['image'])) {
         if (strpos($data['image'], 'data:image') === 0) {
             preg_match('/^data:image\/(\w+);base64,(.+)$/', $data['image'], $matches);
@@ -69,6 +71,14 @@ try {
         } else {
             $imageUrl = $data['image'];
         }
+    }
+    
+    // Handle multiple images (max 6)
+    if (!empty($data['images']) && is_array($data['images'])) {
+        if (count($data['images']) > 6) {
+            Response::error('Maximum 6 images allowed per product', 400);
+        }
+        $uploadedImages = $data['images'];
     }
     
     // Calculate original_price if discount is provided
@@ -112,6 +122,57 @@ try {
     ]);
     
     $productId = $db->lastInsertId();
+    
+    // Insert primary image into product_images table
+    if ($imageUrl) {
+        $stmt = $db->prepare("
+            INSERT INTO product_images (product_id, image_url, is_primary, display_order, created_at)
+            VALUES (:product_id, :image_url, 1, 1, NOW())
+        ");
+        $stmt->execute([
+            'product_id' => $productId,
+            'image_url' => $imageUrl
+        ]);
+    }
+    
+    // Insert additional images (max 6 total)
+    if (!empty($uploadedImages)) {
+        $displayOrder = 2;
+        foreach ($uploadedImages as $img) {
+            if ($displayOrder > 6) break; // Enforce 6 image limit
+            
+            $imgUrl = null;
+            if (strpos($img, 'data:image') === 0) {
+                preg_match('/^data:image\/(\w+);base64,(.+)$/', $img, $matches);
+                if (count($matches) === 3) {
+                    $imageType = $matches[1];
+                    $imageData = base64_decode($matches[2]);
+                    $filename = 'product_' . $productId . '_' . time() . '_' . uniqid() . '.' . $imageType;
+                    $uploadDir = __DIR__ . '/../../../uploads/';
+                    $filePath = $uploadDir . $filename;
+                    
+                    if (file_put_contents($filePath, $imageData)) {
+                        $imgUrl = 'http://localhost/styleup/backend/uploads/' . $filename;
+                    }
+                }
+            } else {
+                $imgUrl = $img;
+            }
+            
+            if ($imgUrl) {
+                $stmt = $db->prepare("
+                    INSERT INTO product_images (product_id, image_url, is_primary, display_order, created_at)
+                    VALUES (:product_id, :image_url, 0, :display_order, NOW())
+                ");
+                $stmt->execute([
+                    'product_id' => $productId,
+                    'image_url' => $imgUrl,
+                    'display_order' => $displayOrder
+                ]);
+                $displayOrder++;
+            }
+        }
+    }
     
     // Create notification for admin
     $stmt = $db->prepare("

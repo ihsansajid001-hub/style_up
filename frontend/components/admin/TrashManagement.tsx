@@ -7,7 +7,7 @@ import { getTrashItems, restoreFromTrash, removeFromTrash, bulkRestoreFromTrash,
 export function TrashManagement() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
-  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [selectedItems, setSelectedItems] = useState<number[]>([]);
   const [deletedItems, setDeletedItems] = useState<TrashItem[]>([]);
 
   // Load trash items on mount
@@ -15,8 +15,8 @@ export function TrashManagement() {
     loadTrashItems();
   }, []);
 
-  const loadTrashItems = () => {
-    const items = getTrashItems();
+  const loadTrashItems = async () => {
+    const items = await getTrashItems();
     setDeletedItems(items);
   };
 
@@ -27,62 +27,82 @@ export function TrashManagement() {
     return matchesSearch && matchesType;
   });
 
-  const handleRestore = (itemId: string) => {
+  const handleRestore = async (itemId: number) => {
     const item = deletedItems.find(i => i.id === itemId);
     if (item) {
-      restoreFromTrash(item.id);
-      setDeletedItems(prev => prev.filter(i => i.id !== itemId));
-      toast.success(`${item.name} has been restored successfully!`);
+      const success = await restoreFromTrash(item.id);
+      if (success) {
+        setDeletedItems(prev => prev.filter(i => i.id !== itemId));
+        toast.success(`${item.name} has been restored successfully!`);
+      } else {
+        toast.error('Failed to restore item');
+      }
     }
   };
 
-  const handlePermanentDelete = (itemId: string) => {
+  const handlePermanentDelete = async (itemId: number) => {
     const item = deletedItems.find(i => i.id === itemId);
     if (confirm(`Are you sure you want to permanently delete "${item?.name}"? This action cannot be undone.`)) {
-      removeFromTrash(item.id);
-      setDeletedItems(prev => prev.filter(i => i.id !== itemId));
-      toast.success('Item permanently deleted');
+      const success = await removeFromTrash(item.id);
+      if (success) {
+        setDeletedItems(prev => prev.filter(i => i.id !== itemId));
+        toast.success('Item permanently deleted');
+      } else {
+        toast.error('Failed to delete item');
+      }
     }
   };
 
-  const handleBulkRestore = () => {
+  const handleBulkRestore = async () => {
     if (selectedItems.length === 0) {
       toast.error('Please select items to restore');
       return;
     }
-    bulkRestoreFromTrash(selectedItems);
-    setDeletedItems(prev => prev.filter(item => !selectedItems.includes(item.id)));
-    toast.success(`${selectedItems.length} items restored successfully!`);
-    setSelectedItems([]);
+    const success = await bulkRestoreFromTrash(selectedItems);
+    if (success) {
+      setDeletedItems(prev => prev.filter(item => !selectedItems.includes(item.id)));
+      toast.success(`${selectedItems.length} items restored successfully!`);
+      setSelectedItems([]);
+    } else {
+      toast.error('Failed to restore items');
+    }
   };
 
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (selectedItems.length === 0) {
       toast.error('Please select items to delete');
       return;
     }
     if (confirm(`Are you sure you want to permanently delete ${selectedItems.length} items? This action cannot be undone.`)) {
-      bulkDeleteFromTrash(selectedItems);
-      setDeletedItems(prev => prev.filter(item => !selectedItems.includes(item.id)));
-      toast.success(`${selectedItems.length} items permanently deleted`);
-      setSelectedItems([]);
+      const success = await bulkDeleteFromTrash(selectedItems);
+      if (success) {
+        setDeletedItems(prev => prev.filter(item => !selectedItems.includes(item.id)));
+        toast.success(`${selectedItems.length} items permanently deleted`);
+        setSelectedItems([]);
+      } else {
+        toast.error('Failed to delete items');
+      }
     }
   };
 
-  const handleEmptyTrash = () => {
+  const handleEmptyTrash = async () => {
     if (deletedItems.length === 0) {
       toast.error('Trash is already empty');
       return;
     }
     if (confirm('Are you sure you want to empty the trash? This will permanently delete all items and cannot be undone.')) {
-      emptyTrash();
-      setDeletedItems([]);
-      setSelectedItems([]);
-      toast.success('Trash emptied successfully');
+      const success = await emptyTrash();
+      if (success) {
+        setDeletedItems([]);
+        setSelectedItems([]);
+        toast.success('Trash emptied successfully');
+      } else {
+        toast.error('Failed to empty trash');
+      }
     }
   };
 
-  const toggleSelectItem = (itemId: string) => {
+  const toggleSelectItem = (itemId: number) => {
     setSelectedItems(prev => 
       prev.includes(itemId) 
         ? prev.filter(id => id !== itemId)
@@ -194,7 +214,7 @@ export function TrashManagement() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-card rounded-lg p-4 border border-border">
           <p className="text-sm text-muted-foreground mb-1">Total Items</p>
           <p className="text-2xl font-semibold text-foreground">{deletedItems.length}</p>

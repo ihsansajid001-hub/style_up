@@ -68,14 +68,15 @@ try {
             ]);
         }
         
-        // Delete related records first
-        $db->prepare("DELETE FROM product_images WHERE product_id = :product_id")->execute(['product_id' => $productId]);
-        $db->prepare("DELETE FROM product_review WHERE product_id = :product_id")->execute(['product_id' => $productId]);
-        $db->prepare("DELETE FROM wishlist WHERE product_id = :product_id")->execute(['product_id' => $productId]);
-        $db->prepare("DELETE FROM cart_item WHERE product_id = :product_id")->execute(['product_id' => $productId]);
+        // Move to trash (soft delete)
+        $stmt = $db->prepare("INSERT INTO trash (product_id, deleted_by, delete_date) VALUES (:product_id, :admin_id, NOW())");
+        $stmt->execute([
+            'product_id' => $productId,
+            'admin_id' => $adminData['admin_id']
+        ]);
         
-        // Delete product
-        $stmt = $db->prepare("DELETE FROM products WHERE product_id = :product_id");
+        // Mark product as inactive (soft delete)
+        $stmt = $db->prepare("UPDATE products SET status = 'INACTIVE', approval_status = 'REJECTED' WHERE product_id = :product_id");
         $stmt->execute(['product_id' => $productId]);
         
         if ($stmt->rowCount() === 0) {
@@ -87,7 +88,7 @@ try {
             'id' => $productId,
             'reason' => $reason,
             'supplier_notified' => !empty($product['supplier_user_id'])
-        ], 'Product deleted successfully and supplier notified');
+        ], 'Product moved to trash successfully');
         
     } catch (Exception $e) {
         $db->rollBack();

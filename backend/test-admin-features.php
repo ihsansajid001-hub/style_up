@@ -103,7 +103,7 @@ try {
         // First create a user
         $hashedPassword = password_hash('supplier123', PASSWORD_DEFAULT);
         $stmt = $db->prepare("
-            INSERT INTO user (first_name, last_name, email, password, role, created_at) 
+            INSERT INTO users (first_name, last_name, email, password, role, created_at) 
             VALUES ('Test', 'Supplier', 'testsupplier@styleup.com', :password, 'SUPPLIER', NOW())
         ");
         $stmt->execute(['password' => $hashedPassword]);

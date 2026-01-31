@@ -260,11 +260,67 @@ class Auth {
                 return false;
             }
             
-            return $payload;
+            // Return admin data with user_id for trash tracking
+            return [
+                'admin_id' => $payload['admin_id'],
+                'user_id' => $payload['admin_id'], // Use admin_id as user_id for trash table
+                'type' => 'admin'
+            ];
             
         } catch (Exception $e) {
             return false;
         }
+    }
+    
+    /**
+     * Validate token and return user data
+     */
+    public function validateToken() {
+        // Get token from Authorization header (compatible with all environments)
+        $authHeader = '';
+        
+        if (function_exists('getallheaders')) {
+            $headers = getallheaders();
+            $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+        } elseif (isset($_SERVER['HTTP_AUTHORIZATION'])) {
+            $authHeader = $_SERVER['HTTP_AUTHORIZATION'];
+        } elseif (isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
+            $authHeader = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
+        }
+        
+        if (empty($authHeader)) {
+            return false;
+        }
+        
+        // Extract token from "Bearer <token>"
+        if (preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
+            $token = $matches[1];
+        } else {
+            return false;
+        }
+        
+        // Verify token
+        $payload = $this->verifyToken($token);
+        
+        if (!$payload || $payload['type'] !== 'user') {
+            return false;
+        }
+        
+        // Get full user data
+        $user = $this->getUserById($payload['user_id']);
+        
+        if (!$user) {
+            return false;
+        }
+        
+        // Return user data with consistent structure
+        return [
+            'user_id' => $user['user_id'],
+            'customer_id' => $user['customer_id'] ?? null,
+            'supplier_id' => $user['supplier_id'] ?? null,
+            'email' => $user['email'],
+            'role' => $user['role']
+        ];
     }
     
     /**

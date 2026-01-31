@@ -21,7 +21,7 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    // Get all products (approved, pending, rejected)
+    // Get all products (exclude deleted/inactive ones)
     $query = "
         SELECT 
             p.product_id,
@@ -42,6 +42,7 @@ try {
         LEFT JOIN category c ON p.category_id = c.category_id
         LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
         LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
+        WHERE p.status != 'INACTIVE'
         ORDER BY p.created_at DESC
     ";
     

@@ -630,6 +630,28 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
           {/* Products Tab */}
           {activeTab === 'products' && (
             <div className="space-y-6">
+              {/* Supplier Approval Warning */}
+              {user?.accountType === 'supplier' && user?.approvalStatus !== 'APPROVED' && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4"
+                >
+                  <div className="flex items-start space-x-3">
+                    <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1">
+                      <h4 className="text-yellow-600 font-medium mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                        Supplier Approval Pending
+                      </h4>
+                      <p className="text-sm text-yellow-600/80" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                        You are not an official supplier yet. You cannot add new products until the admin accepts your request. 
+                        Please wait for admin approval to access full supplier features.
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
               {/* Search and Actions */}
               <div className="flex flex-col sm:flex-row gap-4">
                 <div className="flex-1 relative">
@@ -644,8 +666,19 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                   />
                 </div>
                 <button 
-                  onClick={() => setShowAddProduct(true)}
-                  className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                  onClick={() => {
+                    if (user?.accountType === 'supplier' && user?.approvalStatus !== 'APPROVED') {
+                      toast.error('You must be an approved supplier to add products. Please wait for admin approval.');
+                      return;
+                    }
+                    setShowAddProduct(true);
+                  }}
+                  disabled={user?.accountType === 'supplier' && user?.approvalStatus !== 'APPROVED'}
+                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
+                    user?.accountType === 'supplier' && user?.approvalStatus !== 'APPROVED'
+                      ? 'bg-gray-400 text-gray-200 cursor-not-allowed opacity-50'
+                      : 'bg-primary text-primary-foreground hover:bg-primary/90'
+                  }`}
                 >
                   <Plus className="w-5 h-5" />
                   <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Add Product</span>

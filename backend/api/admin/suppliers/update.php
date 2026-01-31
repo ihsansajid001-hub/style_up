@@ -71,6 +71,31 @@ try {
         ]);
     }
     
+    // Send notification if supplier was approved
+    if (isset($data['approvalStatus']) && strtoupper($data['approvalStatus']) === 'APPROVED') {
+        // Get supplier's user_id and business name
+        $stmt = $db->prepare("
+            SELECT s.user_id, s.business_name 
+            FROM supplier s 
+            WHERE s.supplier_id = :supplier_id
+        ");
+        $stmt->execute(['supplier_id' => $data['id']]);
+        $supplier = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if ($supplier) {
+            // Create notification for supplier
+            $stmt = $db->prepare("
+                INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
+                VALUES (:user_id, 'SUPPLIER_APPROVED', 'Supplier Account Approved', :message, 0, NOW())
+            ");
+            $message = 'Congratulations! You have been accepted as an official supplier of StyleUp. You can now add products and manage orders.';
+            $stmt->execute([
+                'user_id' => $supplier['user_id'],
+                'message' => $message
+            ]);
+        }
+    }
+    
     Response::success(['id' => $data['id']], 'Supplier updated successfully');
     
 } catch (Exception $e) {

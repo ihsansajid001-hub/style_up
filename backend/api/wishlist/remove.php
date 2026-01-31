@@ -10,8 +10,8 @@ try {
     $auth = new Auth();
     $user = $auth->validateToken();
     
-    if (!$user) {
-        Response::error('Unauthorized', 401);
+    if (!$user || !$user['customer_id']) {
+        Response::error('Unauthorized - Customer login required', 401);
     }
 
     $data = json_decode(file_get_contents('php://input'), true);
@@ -23,9 +23,9 @@ try {
     $db = Database::getInstance()->getConnection();
     
     // Remove from wishlist
-    $stmt = $db->prepare("DELETE FROM wishlist WHERE user_id = :user_id AND product_id = :product_id");
+    $stmt = $db->prepare("DELETE FROM wishlist WHERE customer_id = :customer_id AND product_id = :product_id");
     $stmt->execute([
-        'user_id' => $user['id'],
+        'customer_id' => $user['customer_id'],
         'product_id' => $data['product_id']
     ]);
     

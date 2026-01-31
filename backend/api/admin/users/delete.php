@@ -15,7 +15,8 @@ try {
     $token = str_replace('Bearer ', '', $token);
     
     $auth = new Auth();
-    if (!$auth->verifyAdminToken($token)) {
+    $adminData = $auth->verifyAdminToken($token);
+    if (!$adminData) {
         Response::error('Unauthorized', 401);
     }
     
@@ -31,15 +32,15 @@ try {
     $db->beginTransaction();
     
     try {
-        // Delete related records first (cascade)
-        // Delete customer records
-        $db->prepare("DELETE FROM customer WHERE user_id = :user_id")->execute(['user_id' => $userId]);
+        // Move to trash (soft delete)
+        $stmt = $db->prepare("INSERT INTO trash (user_id, deleted_by, delete_date) VALUES (:user_id, :admin_id, NOW())");
+        $stmt->execute([
+            'user_id' => $userId,
+            'admin_id' => $adminData['user_id']
+        ]);
         
-        // Delete supplier records
-        $db->prepare("DELETE FROM supplier WHERE user_id = :user_id")->execute(['user_id' => $userId]);
-        
-        // Delete user
-        $stmt = $db->prepare("DELETE FROM users WHERE user_id = :user_id");
+        // Mark user as inactive (soft delete)
+        $stmt = $db->prepare("UPDATE users SET status = 'INACTIVE' WHERE user_id = :user_id");
         $stmt->execute(['user_id' => $userId]);
         
         if ($stmt->rowCount() === 0) {
@@ -47,7 +48,7 @@ try {
         }
         
         $db->commit();
-        Response::success(['id' => $userId], 'User deleted successfully');
+        Response::success(['id' => $userId], 'User moved to trash successfully');
         
     } catch (Exception $e) {
         $db->rollBack();

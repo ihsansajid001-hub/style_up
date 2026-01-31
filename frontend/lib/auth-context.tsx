@@ -14,11 +14,14 @@ export interface User {
   createdAt: string;
   accountType: 'user' | 'supplier';
   status?: 'active' | 'inactive';
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED'; // For suppliers
+  supplierId?: string; // For suppliers
 }
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
+  token: string | null;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string; user?: User }>;
   signUp: (email: string, password: string, name: string, accountType: 'user' | 'supplier') => Promise<{ success: boolean; error?: string }>;
   signOut: () => void;
@@ -30,17 +33,19 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
 
   // Load user from localStorage on mount
   useEffect(() => {
     const storedAuth = localStorage.getItem('styleup_user_auth');
     if (storedAuth) {
       try {
-        const { user: storedUser, token, expiresAt } = JSON.parse(storedAuth);
+        const { user: storedUser, token: storedToken, expiresAt } = JSON.parse(storedAuth);
         
         // Check if token is expired
         if (expiresAt && Date.now() < expiresAt) {
           setUser(storedUser);
+          setToken(storedToken);
         } else {
           // Token expired, clear storage
           localStorage.removeItem('styleup_user_auth');
@@ -88,10 +93,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           phone: userData.phone || userData.contact,
           accountType: accountType,
           status: userData.status?.toLowerCase() as 'active' | 'inactive',
-          createdAt: userData.created_at || new Date().toISOString()
+          createdAt: userData.created_at || new Date().toISOString(),
+          approvalStatus: userData.approval_status, // For suppliers
+          supplierId: userData.supplier_id?.toString() // For suppliers
         };
 
         setUser(user);
+        setToken(token);
 
         // Store token and user data in localStorage
         localStorage.setItem('styleup_user_auth', JSON.stringify({
@@ -176,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
 
         setUser(user);
+        setToken(token);
 
         // Store token and user data in localStorage
         localStorage.setItem('styleup_user_auth', JSON.stringify({
@@ -222,6 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     }
     setUser(null);
+    setToken(null);
     localStorage.removeItem('styleup_user_auth');
   };
 
@@ -329,6 +339,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextType = {
     user,
     isAuthenticated: !!user,
+    token,
     signIn,
     signUp,
     signOut,

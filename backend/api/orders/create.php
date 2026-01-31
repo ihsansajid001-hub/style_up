@@ -33,10 +33,6 @@ try {
         Response::error('Order items are required', 400);
     }
     
-    if (empty($input['address_id'])) {
-        Response::error('Shipping address is required', 400);
-    }
-    
     $db = Database::getInstance()->getConnection();
     
     // Get customer_id from user_id
@@ -54,6 +50,47 @@ try {
     
     // Start transaction
     $db->beginTransaction();
+    
+    // Handle address - either use existing or create new one
+    $address_id = null;
+    
+    if (!empty($input['address_id']) && is_numeric($input['address_id'])) {
+        // Use existing address
+        $address_id = $input['address_id'];
+    } else if (!empty($input['address'])) {
+        // Create new address from provided data
+        $addr = $input['address'];
+        $addressSql = "INSERT INTO address (user_id, address_line, city, state, postal_code, country, is_default) 
+                       VALUES (:user_id, :address_line, :city, :state, :postal_code, :country, 0)";
+        $addressStmt = $db->prepare($addressSql);
+        $addressStmt->bindParam(':user_id', $user_id);
+        $addressStmt->bindParam(':address_line', $addr['address_line'] ?? '');
+        $addressStmt->bindParam(':city', $addr['city'] ?? '');
+        $addressStmt->bindParam(':state', $addr['state'] ?? '');
+        $addressStmt->bindParam(':postal_code', $addr['postal_code'] ?? '');
+        $addressStmt->bindParam(':country', $addr['country'] ?? 'USA');
+        $addressStmt->execute();
+        $address_id = $db->lastInsertId();
+    } else {
+        // Try to get default address
+        $defaultAddrSql = "SELECT address_id FROM address WHERE user_id = :user_id AND is_default = 1 LIMIT 1";
+        $defaultAddrStmt = $db->prepare($defaultAddrSql);
+        $defaultAddrStmt->bindParam(':user_id', $user_id);
+        $defaultAddrStmt->execute();
+        $defaultAddr = $defaultAddrStmt->fetch(PDO::FETCH_ASSOC);
+        
+        if ($defaultAddr) {
+            $address_id = $defaultAddr['address_id'];
+        } else {
+            // Create a default address
+            $addressSql = "INSERT INTO address (user_id, address_line, city, state, postal_code, country, is_default) 
+                           VALUES (:user_id, 'Default Address', 'City', 'State', '00000', 'USA', 1)";
+            $addressStmt = $db->prepare($addressSql);
+            $addressStmt->bindParam(':user_id', $user_id);
+            $addressStmt->execute();
+            $address_id = $db->lastInsertId();
+        }
+    }
     
     // Calculate total
     $total_amount = 0;
@@ -74,7 +111,7 @@ try {
     $stmt = $db->prepare($sql);
     $stmt->bindParam(':order_number', $order_number);
     $stmt->bindParam(':customer_id', $customer_id);
-    $stmt->bindParam(':address_id', $input['address_id']);
+    $stmt->bindParam(':address_id', $address_id);
     $stmt->bindParam(':total_amount', $total_amount);
     $stmt->bindParam(':shipping_method', $shipping_method);
     $stmt->execute();

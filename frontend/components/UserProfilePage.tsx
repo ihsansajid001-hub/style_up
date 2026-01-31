@@ -124,12 +124,12 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
           </button>
 
           <button
-            onClick={() => onNavigate('shop')}
+            onClick={() => onNavigate('wishlist')}
             className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-all"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
             <Heart className="w-5 h-5" />
-            <span>Browse Products</span>
+            <span>My Wishlist</span>
           </button>
         </nav>
 
@@ -312,7 +312,7 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                   </button>
 
                   <button
-                    onClick={() => onNavigate('shop')}
+                    onClick={() => onNavigate('wishlist')}
                     className="flex items-center space-x-3 p-4 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors"
                   >
                     <Heart className="w-5 h-5 text-primary" />
@@ -320,7 +320,7 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                       className="text-foreground"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     >
-                      Browse Products
+                      My Wishlist
                     </span>
                   </button>
                 </div>
