@@ -517,14 +517,14 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
 // Brand Carousel Component
 function BrandCarousel() {
   const brands = [
-    { name: 'GUCCI', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
-    { name: 'PRADA', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
-    { name: 'CHANEL', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
-    { name: 'DIOR', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
-    { name: 'VERSACE', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
-    { name: 'HERMÈS', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
-    { name: 'BURBERRY', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
-    { name: 'VALENTINO', style: { fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' } },
+    { name: 'GUCCI', logo: 'https://logo.clearbit.com/gucci.com' },
+    { name: 'PRADA', logo: 'https://logo.clearbit.com/prada.com' },
+    { name: 'CHANEL', logo: 'https://logo.clearbit.com/chanel.com' },
+    { name: 'DIOR', logo: 'https://logo.clearbit.com/dior.com' },
+    { name: 'VERSACE', logo: 'https://logo.clearbit.com/versace.com' },
+    { name: 'HERMÈS', logo: 'https://logo.clearbit.com/hermes.com' },
+    { name: 'BURBERRY', logo: 'https://logo.clearbit.com/burberry.com' },
+    { name: 'VALENTINO', logo: 'https://logo.clearbit.com/valentino.com' },
   ];
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -560,10 +560,20 @@ function BrandCarousel() {
             <div className="text-center space-y-4">
               <motion.div
                 whileHover={{ scale: 1.05 }}
-                className="text-4xl sm:text-5xl text-foreground"
-                style={brands[currentIndex].style}
+                className="flex items-center justify-center"
               >
-                {brands[currentIndex].name}
+                <img 
+                  src={brands[currentIndex].logo} 
+                  alt={brands[currentIndex].name}
+                  className="h-16 w-auto object-contain grayscale hover:grayscale-0 transition-all duration-300"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                  }}
+                />
+                <span className="hidden text-3xl text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' }}>
+                  {brands[currentIndex].name}
+                </span>
               </motion.div>
               <div className="h-px w-24 mx-auto bg-gradient-to-r from-transparent via-primary to-transparent" />
             </div>
@@ -585,10 +595,20 @@ function BrandCarousel() {
               <div className="text-center space-y-4">
                 <motion.div
                   whileHover={{ scale: 1.05 }}
-                  className="text-4xl md:text-5xl lg:text-6xl text-foreground"
-                  style={brand.style}
+                  className="flex items-center justify-center"
                 >
-                  {brand.name}
+                  <img 
+                    src={brand.logo} 
+                    alt={brand.name}
+                    className="h-20 w-auto object-contain grayscale hover:grayscale-0 transition-all duration-300"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                    }}
+                  />
+                  <span className="hidden text-4xl text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '0.3em' }}>
+                    {brand.name}
+                  </span>
                 </motion.div>
                 <div className="h-px w-24 mx-auto bg-gradient-to-r from-transparent via-primary to-transparent" />
               </div>
