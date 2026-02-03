@@ -33,7 +33,7 @@ try {
     $stmt = $db->prepare("
         SELECT s.id 
         FROM suppliers s
-        INNER JOIN order_items oi ON s.id = oi.supplier_id
+        INNER JOIN order_item oi ON s.id = oi.supplier_id
         WHERE s.user_id = :user_id AND oi.order_id = :order_id
         LIMIT 1
     ");

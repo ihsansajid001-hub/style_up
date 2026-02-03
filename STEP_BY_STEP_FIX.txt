@@ -1,0 +1,74 @@
+========================================
+  STEP BY STEP - FIX YOUR CHECKOUT
+========================================
+
+STEP 1: Check if fix is already applied
+----------------------------------------
+Double-click: CHECK_IF_FIXED.bat
+
+This will open a page showing if the fix is applied or not.
+
+If it says "ALL FILES ARE FIXED" → Skip to STEP 3
+If it says "FIX NOT APPLIED YET" → Continue to STEP 2
+
+
+STEP 2: Apply the fix
+----------------------
+Double-click: COPY_FILES_ONLY.bat
+
+This will copy the 4 fixed files to XAMPP.
+
+Then:
+1. Open XAMPP Control Panel
+2. Click "Stop" next to Apache
+3. Wait 2 seconds
+4. Click "Start" next to Apache
+
+
+STEP 3: Test your checkout
+---------------------------
+Double-click: TEST_CHECKOUT_NOW.bat
+
+This will open your website.
+
+Then:
+1. Login as customer
+2. Add items to cart
+3. Click "Proceed to Checkout"
+4. Press F12 to open browser console
+5. Look for errors
+
+
+WHAT YOU SHOULD SEE:
+--------------------
+✓ Checkout page loads
+✓ No "Unexpected token" error in console
+✓ Payment methods section appears
+✓ Can proceed with order
+
+
+WHAT IF IT STILL DOESN'T WORK?
+-------------------------------
+1. Make sure you ran COPY_FILES_ONLY.bat
+2. Make sure you restarted Apache
+3. Clear browser cache (Ctrl + Shift + Delete)
+4. Try logging out and logging in again
+5. Check browser console (F12) for the exact error
+
+
+QUICK CHECKLIST:
+----------------
+□ Ran CHECK_IF_FIXED.bat
+□ Ran COPY_FILES_ONLY.bat (if needed)
+□ Restarted Apache in XAMPP
+□ Cleared browser cache
+□ Logged in as customer
+□ Tested checkout
+
+
+========================================
+  NEED HELP? Check browser console!
+========================================
+
+Press F12 in your browser and look at the Console tab.
+If you see errors, that tells us what's wrong.

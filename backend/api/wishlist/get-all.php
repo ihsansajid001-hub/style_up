@@ -43,6 +43,11 @@ try {
     foreach ($items as &$item) {
         $item['id'] = (string)$item['id'];
         $item['is_active'] = $item['is_active'] === 'ACTIVE';
+        
+        // Provide fallback image if no image exists
+        if (empty($item['image'])) {
+            $item['image'] = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500';
+        }
     }
     
     Response::success([

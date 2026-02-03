@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/ActivityLogger.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);

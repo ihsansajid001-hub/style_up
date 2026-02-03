@@ -83,6 +83,26 @@ class Auth {
             
             $this->db->commit();
             
+            // Create notification for admin
+            $notification_type = $role === 'CUSTOMER' ? 'NEW_USER_REGISTRATION' : 'NEW_SUPPLIER_SIGNUP';
+            $message = $role === 'CUSTOMER' ? 
+                "New customer registered: $email" : 
+                "New supplier signup pending approval: $business_name ($email)";
+            
+            $notifSql = "INSERT INTO notifications (notification_type, message, is_read, created_at) 
+                         VALUES (:type, :message, 0, NOW())";
+            $notifStmt = $this->db->prepare($notifSql);
+            $notifStmt->execute([
+                'type' => $notification_type,
+                'message' => $message
+            ]);
+            
+            // Log activity
+            require_once __DIR__ . '/ActivityLogger.class.php';
+            $logger = new ActivityLogger();
+            $user_type = strtolower($role);
+            $logger->logUserActivity($user_id, 'USER_REGISTRATION', "$user_type registered: $email");
+            
             return ['success' => true, 'user_id' => $user_id];
             
         } catch (Exception $e) {
@@ -128,6 +148,12 @@ class Auth {
                 $stmt->execute();
             }
             
+            // Log activity
+            require_once __DIR__ . '/ActivityLogger.class.php';
+            $logger = new ActivityLogger();
+            $user_type = strtolower($user['role']); // customer or supplier
+            $logger->logLogin($user['user_id'], $user_type, $user['email']);
+            
             // Remove password from response
             unset($user['password']);
             
@@ -166,6 +192,11 @@ class Auth {
             $stmt = $this->db->prepare("UPDATE admin SET last_login = NOW() WHERE admin_id = :admin_id");
             $stmt->bindParam(':admin_id', $admin['admin_id']);
             $stmt->execute();
+            
+            // Log activity
+            require_once __DIR__ . '/ActivityLogger.class.php';
+            $logger = new ActivityLogger();
+            $logger->logLogin($admin['admin_id'], 'admin', $admin['email']);
             
             unset($admin['password']);
             

@@ -174,19 +174,20 @@ try {
         }
     }
     
-    // Create notification for admin
+    // Create notification for admin about new product submission
     $stmt = $db->prepare("
-        INSERT INTO notifications (user_id, type, title, message, created_at)
-        SELECT 
-            id,
-            'PRODUCT_PENDING',
-            'New Product Pending Approval',
-            CONCAT('Supplier has added a new product: ', :product_name),
-            NOW()
-        FROM users
-        WHERE role = 'ADMIN'
+        INSERT INTO notifications (notification_type, message, product_id, is_read, created_at)
+        VALUES ('NEW_PRODUCT_SUBMISSION', :message, :product_id, 0, NOW())
     ");
-    $stmt->execute(['product_name' => $data['name']]);
+    $stmt->execute([
+        'message' => "New product pending approval: {$data['name']} by supplier",
+        'product_id' => $productId
+    ]);
+    
+    // Log activity
+    require_once __DIR__ . '/../../../includes/ActivityLogger.class.php';
+    $logger = new ActivityLogger();
+    $logger->logProductAction($supplierId, 'supplier', 'created', $data['name']);
     
     Response::success([
         'id' => $productId,

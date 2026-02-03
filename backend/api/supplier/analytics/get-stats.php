@@ -43,7 +43,7 @@ try {
     $stmt = $db->prepare("
         SELECT COUNT(DISTINCT o.id) as total
         FROM orders o
-        INNER JOIN order_items oi ON o.id = oi.order_id
+        INNER JOIN order_item oi ON o.id = oi.order_id
         WHERE oi.supplier_id = :supplier_id AND o.status NOT IN ('DELIVERED', 'CANCELLED')
     ");
     $stmt->execute(['supplier_id' => $supplierId]);
@@ -52,7 +52,7 @@ try {
     // Get total revenue
     $stmt = $db->prepare("
         SELECT COALESCE(SUM(oi.subtotal), 0) as total
-        FROM order_items oi
+        FROM order_item oi
         INNER JOIN orders o ON oi.order_id = o.id
         WHERE oi.supplier_id = :supplier_id AND o.payment_status = 'PAID'
     ");

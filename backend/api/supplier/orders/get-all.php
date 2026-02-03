@@ -55,7 +55,7 @@ try {
             u.email,
             u.phone
         FROM orders o
-        INNER JOIN order_items oi ON o.id = oi.order_id
+        INNER JOIN order_item oi ON o.id = oi.order_id
         INNER JOIN users u ON o.user_id = u.id
         WHERE oi.supplier_id = :supplier_id
         ORDER BY o.created_at DESC
@@ -73,7 +73,7 @@ try {
                 p.name as product_name,
                 p.main_image,
                 p.sku
-            FROM order_items oi
+            FROM order_item oi
             LEFT JOIN products p ON oi.product_id = p.id
             WHERE oi.order_id = :order_id AND oi.supplier_id = :supplier_id
         ");

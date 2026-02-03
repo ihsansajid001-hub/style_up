@@ -1,4 +1,36 @@
 <?php
+// Disable error display and enable error logging
+ini_set('display_errors', 0);
+ini_set('log_errors', 1);
+error_reporting(E_ALL);
+
+// Set JSON content type immediately
+header('Content-Type: application/json; charset=UTF-8');
+
+// Global error handler to ensure JSON response
+set_error_handler(function($errno, $errstr, $errfile, $errline) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Server error occurred',
+        'error' => $errstr,
+        'timestamp' => time()
+    ]);
+    exit;
+});
+
+// Global exception handler
+set_exception_handler(function($exception) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Server exception occurred',
+        'error' => $exception->getMessage(),
+        'timestamp' => time()
+    ]);
+    exit;
+});
+
 require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
@@ -29,6 +61,10 @@ try {
     // Get input data
     $input = json_decode(file_get_contents('php://input'), true);
     
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        Response::error('Invalid JSON data: ' . json_last_error_msg(), 400);
+    }
+    
     if (empty($input['items']) || !is_array($input['items'])) {
         Response::error('Order items are required', 400);
     }
@@ -43,10 +79,37 @@ try {
     $customer = $customerStmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$customer) {
-        Response::error('Customer profile not found', 404);
+        // Try to create customer profile if it doesn't exist
+        try {
+            // Get user details
+            $userSql = "SELECT username, email FROM users WHERE user_id = :user_id";
+            $userStmt = $db->prepare($userSql);
+            $userStmt->bindParam(':user_id', $user_id);
+            $userStmt->execute();
+            $userDetails = $userStmt->fetch(PDO::FETCH_ASSOC);
+            
+            if ($userDetails) {
+                // Create customer profile
+                $createCustomerSql = "INSERT INTO customer (user_id, first_name, last_name, email, phone) 
+                                     VALUES (:user_id, :first_name, :last_name, :email, :phone)";
+                $createCustomerStmt = $db->prepare($createCustomerSql);
+                $createCustomerStmt->bindParam(':user_id', $user_id);
+                $createCustomerStmt->bindValue(':first_name', $userDetails['username']);
+                $createCustomerStmt->bindValue(':last_name', '');
+                $createCustomerStmt->bindParam(':email', $userDetails['email']);
+                $createCustomerStmt->bindValue(':phone', '');
+                $createCustomerStmt->execute();
+                $customer_id = $db->lastInsertId();
+            } else {
+                Response::error('User not found', 404);
+            }
+        } catch (Exception $e) {
+            error_log("Failed to create customer profile: " . $e->getMessage());
+            Response::error('Customer profile not found and could not be created', 404);
+        }
+    } else {
+        $customer_id = $customer['customer_id'];
     }
-    
-    $customer_id = $customer['customer_id'];
     
     // Start transaction
     $db->beginTransaction();
@@ -57,19 +120,43 @@ try {
     if (!empty($input['address_id']) && is_numeric($input['address_id'])) {
         // Use existing address
         $address_id = $input['address_id'];
+        
+        // Verify address exists and belongs to user
+        $verifyAddrSql = "SELECT address_id FROM address WHERE address_id = :address_id AND user_id = :user_id";
+        $verifyAddrStmt = $db->prepare($verifyAddrSql);
+        $verifyAddrStmt->bindParam(':address_id', $address_id);
+        $verifyAddrStmt->bindParam(':user_id', $user_id);
+        $verifyAddrStmt->execute();
+        
+        if (!$verifyAddrStmt->fetch()) {
+            $db->rollBack();
+            Response::error('Invalid address ID', 400);
+        }
     } else if (!empty($input['address'])) {
         // Create new address from provided data
         $addr = $input['address'];
+        
+        // Validate required address fields
+        if (empty($addr['address_line']) || empty($addr['city'])) {
+            $db->rollBack();
+            Response::error('Address line and city are required', 400);
+        }
+        
         $addressSql = "INSERT INTO address (user_id, address_line, city, state, postal_code, country, is_default) 
                        VALUES (:user_id, :address_line, :city, :state, :postal_code, :country, 0)";
         $addressStmt = $db->prepare($addressSql);
         $addressStmt->bindParam(':user_id', $user_id);
-        $addressStmt->bindParam(':address_line', $addr['address_line'] ?? '');
-        $addressStmt->bindParam(':city', $addr['city'] ?? '');
-        $addressStmt->bindParam(':state', $addr['state'] ?? '');
-        $addressStmt->bindParam(':postal_code', $addr['postal_code'] ?? '');
-        $addressStmt->bindParam(':country', $addr['country'] ?? 'USA');
-        $addressStmt->execute();
+        $addressStmt->bindParam(':address_line', $addr['address_line']);
+        $addressStmt->bindParam(':city', $addr['city']);
+        $addressStmt->bindValue(':state', $addr['state'] ?? '');
+        $addressStmt->bindValue(':postal_code', $addr['postal_code'] ?? '');
+        $addressStmt->bindValue(':country', $addr['country'] ?? 'USA');
+        
+        if (!$addressStmt->execute()) {
+            $db->rollBack();
+            Response::error('Failed to create address', 500);
+        }
+        
         $address_id = $db->lastInsertId();
     } else {
         // Try to get default address
@@ -87,7 +174,12 @@ try {
                            VALUES (:user_id, 'Default Address', 'City', 'State', '00000', 'USA', 1)";
             $addressStmt = $db->prepare($addressSql);
             $addressStmt->bindParam(':user_id', $user_id);
-            $addressStmt->execute();
+            
+            if (!$addressStmt->execute()) {
+                $db->rollBack();
+                Response::error('Failed to create default address', 500);
+            }
+            
             $address_id = $db->lastInsertId();
         }
     }

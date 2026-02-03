@@ -78,6 +78,12 @@ try {
         $product['images'] = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
         $product['avg_rating'] = $product['avg_rating'] ? round(floatval($product['avg_rating']), 2) : 0;
         $product['review_count'] = intval($product['review_count'] ?? 0);
+        
+        // Provide fallback image if no images exist
+        if (empty($product['main_image']) && empty($product['images'])) {
+            $product['main_image'] = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500';
+            $product['images'] = ['https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500'];
+        }
     }
     
     Response::success($products, 'Products retrieved successfully');

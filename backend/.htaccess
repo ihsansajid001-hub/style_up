@@ -1,6 +1,8 @@
 # CORS headers - Must come first and always be set
 <IfModule mod_headers.c>
-    Header always set Access-Control-Allow-Origin "*"
+    # Allow both common Vite dev server ports
+    SetEnvIf Origin "^http://localhost:(5173|5174)$" ORIGIN_ALLOWED=$0
+    Header always set Access-Control-Allow-Origin "%{ORIGIN_ALLOWED}e" env=ORIGIN_ALLOWED
     Header always set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
     Header always set Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With, Accept, Origin"
     Header always set Access-Control-Allow-Credentials "true"

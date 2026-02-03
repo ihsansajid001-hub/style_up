@@ -49,15 +49,16 @@ try {
         t.trash_id,
         t.user_id as item_id,
         'user' as item_type,
-        CONCAT(u.first_name, ' ', u.last_name) as name,
-        u.email,
+        c.full_name as name,
+        c.email,
         u.role as category,
         t.delete_date,
-        admin_u.email as deleted_by_email
+        a.email as deleted_by_email
     FROM trash t
-    LEFT JOIN user u ON t.user_id = u.user_id
-    LEFT JOIN user admin_u ON t.deleted_by = admin_u.user_id
-    WHERE t.user_id IS NOT NULL AND t.restore_date IS NULL AND u.role != 'SUPPLIER'
+    LEFT JOIN users u ON t.user_id = u.user_id
+    LEFT JOIN customer c ON u.user_id = c.user_id
+    LEFT JOIN admin a ON t.deleted_by = a.admin_id
+    WHERE t.user_id IS NOT NULL AND t.restore_date IS NULL AND u.role = 'CUSTOMER'
     ORDER BY t.delete_date DESC";
     
     $stmt = $db->query($userSql);
@@ -73,11 +74,11 @@ try {
         u.email,
         'Supplier' as category,
         t.delete_date,
-        admin_u.email as deleted_by_email
+        a.email as deleted_by_email
     FROM trash t
-    LEFT JOIN user u ON t.user_id = u.user_id
+    LEFT JOIN users u ON t.user_id = u.user_id
     LEFT JOIN supplier s ON u.user_id = s.user_id
-    LEFT JOIN user admin_u ON t.deleted_by = admin_u.user_id
+    LEFT JOIN admin a ON t.deleted_by = a.admin_id
     WHERE t.user_id IS NOT NULL AND t.restore_date IS NULL AND u.role = 'SUPPLIER'
     ORDER BY t.delete_date DESC";
     
@@ -103,6 +104,25 @@ try {
     $stmt = $db->query($orderSql);
     $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $trashItems = array_merge($trashItems, $orders);
+    
+    // Get deleted categories
+    $categorySql = "SELECT 
+        t.trash_id,
+        t.category_id as item_id,
+        'category' as item_type,
+        c.category_name as name,
+        'Category' as category,
+        t.delete_date,
+        a.email as deleted_by_email
+    FROM trash t
+    LEFT JOIN category c ON t.category_id = c.category_id
+    LEFT JOIN admin a ON t.deleted_by = a.admin_id
+    WHERE t.category_id IS NOT NULL AND t.restore_date IS NULL
+    ORDER BY t.delete_date DESC";
+    
+    $stmt = $db->query($categorySql);
+    $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $trashItems = array_merge($trashItems, $categories);
     
     // Format response
     $formattedItems = array_map(function($item) {
