@@ -1,12 +1,21 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, CreditCard, Check, ChevronLeft, Lock, Wallet, Smartphone, DollarSign } from 'lucide-react';
+import { MapPin, CreditCard, Check, ChevronLeft, Lock, Wallet, Smartphone, DollarSign, Trash2, Star } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useCart } from '../lib/cart-context';
 import { toast } from 'sonner';
 import { addOrder, type OrderItem } from '../lib/data-store';
 import { createOrder as createOrderInHistory } from '../lib/real-orders';
 import { createOrder } from '../lib/order-api-service';
+import { 
+  getAllPaymentMethods, 
+  savePaymentMethod, 
+  deletePaymentMethod,
+  setDefaultPaymentMethod,
+  createPayment,
+  formatCardNumber,
+  getPaymentTypeLabel
+} from '../lib/payment-api-service';
 
 interface Address {
   id: string;
@@ -22,12 +31,14 @@ interface Address {
   isDefault: boolean;
 }
 
-interface SavedCard {
-  id: string;
-  name: string;
-  lastFour: string;
-  expiry: string;
-  brand: string;
+interface SavedPaymentMethod {
+  payment_method_id: number;
+  payment_type: 'CREDIT_CARD' | 'DEBIT_CARD' | 'PAYPAL' | 'CASH_ON_DELIVERY';
+  card_holder_name: string;
+  card_last_four?: string;
+  expiry_date?: string;
+  is_default: boolean;
+  created_at: string;
 }
 
 interface CheckoutPageProps {
@@ -41,10 +52,11 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const [selectedAddress, setSelectedAddress] = useState<Address | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [saveCard, setSaveCard] = useState(false);
-  const [useSavedCard, setUseSavedCard] = useState(false);
-  const [selectedSavedCard, setSelectedSavedCard] = useState<SavedCard | null>(null);
-  const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
+  const [useSavedPaymentMethod, setUseSavedPaymentMethod] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<SavedPaymentMethod | null>(null);
+  const [savedPaymentMethods, setSavedPaymentMethods] = useState<SavedPaymentMethod[]>([]);
   const [orderNumber, setOrderNumber] = useState('');
+  const [isLoadingPaymentMethods, setIsLoadingPaymentMethods] = useState(false);
 
   // Mock addresses
   const [addresses] = useState<Address[]>([
@@ -88,11 +100,53 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const tax = total * 0.08;
   const finalTotal = total + shipping + tax;
 
-  // Set default address on mount
-  useState(() => {
+  // Set default address and load payment methods on mount
+  useEffect(() => {
     const defaultAddr = addresses.find(addr => addr.isDefault);
     if (defaultAddr) setSelectedAddress(defaultAddr);
-  });
+    
+    // Load saved payment methods
+    loadPaymentMethods();
+  }, []);
+
+  const loadPaymentMethods = async () => {
+    try {
+      setIsLoadingPaymentMethods(true);
+      const methods = await getAllPaymentMethods();
+      setSavedPaymentMethods(methods);
+      
+      // Auto-select default payment method
+      const defaultMethod = methods.find(m => m.is_default);
+      if (defaultMethod) {
+        setSelectedPaymentMethod(defaultMethod);
+        setUseSavedPaymentMethod(true);
+      }
+    } catch (error: any) {
+      console.error('Failed to load payment methods:', error);
+    } finally {
+      setIsLoadingPaymentMethods(false);
+    }
+  };
+
+  const handleDeletePaymentMethod = async (methodId: number) => {
+    try {
+      await deletePaymentMethod(methodId);
+      toast.success('Payment method deleted');
+      loadPaymentMethods();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to delete payment method');
+    }
+  };
+
+  const handleSetDefaultPaymentMethod = async (methodId: number) => {
+    try {
+      await setDefaultPaymentMethod(methodId);
+      toast.success('Default payment method updated');
+      loadPaymentMethods();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update default payment method');
+    }
+  };
 
   const handleCardInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -123,11 +177,17 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
       return;
     }
 
-    if (paymentMethod === 'card') {
+    // Validate payment method
+    if (!useSavedPaymentMethod && paymentMethod === 'card') {
       if (!cardDetails.number || !cardDetails.name || !cardDetails.expiry || !cardDetails.cvv) {
         toast.error('Please fill in all card details');
         return;
       }
+    }
+
+    if (useSavedPaymentMethod && !selectedPaymentMethod) {
+      toast.error('Please select a saved payment method');
+      return;
     }
 
     setIsProcessing(true);
@@ -158,6 +218,48 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
 
       if (response.success) {
         const orderNumber = response.data.order_number;
+        const orderId = response.data.order_id;
+        
+        // Handle payment method saving (optional - don't block order if it fails)
+        let paymentMethodId: number | null = null;
+        
+        if (useSavedPaymentMethod && selectedPaymentMethod) {
+          // Use existing saved payment method
+          paymentMethodId = selectedPaymentMethod.payment_method_id;
+        } else if (saveCard && paymentMethod === 'card') {
+          // Only save if user explicitly checked "Save card"
+          try {
+            const lastFour = cardDetails.number.replace(/\s/g, '').slice(-4);
+            const savedMethod = await savePaymentMethod({
+              payment_type: 'CREDIT_CARD',
+              card_holder_name: cardDetails.name,
+              card_last_four: lastFour,
+              expiry_date: cardDetails.expiry,
+              is_default: savedPaymentMethods.length === 0
+            });
+            paymentMethodId = savedMethod.payment_method_id;
+            toast.success('💳 Payment method saved for future use!');
+            loadPaymentMethods();
+          } catch (error: any) {
+            console.error('Failed to save payment method:', error);
+            // Continue without payment method - it's optional
+          }
+        }
+
+        // Create payment record (only if we have a payment method ID)
+        if (paymentMethodId) {
+          try {
+            await createPayment({
+              order_id: orderId,
+              payment_method_id: paymentMethodId,
+              subtotal: total,
+              payment_status: 'COMPLETED'
+            });
+          } catch (error) {
+            console.error('Failed to create payment record:', error);
+            // Continue - payment record is optional
+          }
+        }
         
         // Also save to local storage for backward compatibility
         const orderItems: OrderItem[] = items.map(item => ({
@@ -516,8 +618,114 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   ))}
                 </div>
 
+                {/* Saved Payment Methods Section */}
+                {paymentMethod === 'card' && savedPaymentMethods.length > 0 && (
+                  <div className="space-y-4 pt-4 border-t border-border">
+                    <div className="flex items-center justify-between">
+                      <h3 
+                        className="text-lg text-foreground"
+                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                      >
+                        💳 Saved Payment Methods
+                      </h3>
+                      <button
+                        onClick={() => setUseSavedPaymentMethod(!useSavedPaymentMethod)}
+                        className="text-sm text-primary hover:text-primary/80 transition-colors"
+                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                      >
+                        {useSavedPaymentMethod ? 'Use new card' : 'Use saved card'}
+                      </button>
+                    </div>
+
+                    {useSavedPaymentMethod && (
+                      <div className="space-y-3">
+                        {savedPaymentMethods.map((method) => (
+                          <div
+                            key={method.payment_method_id}
+                            onClick={() => setSelectedPaymentMethod(method)}
+                            className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                              selectedPaymentMethod?.payment_method_id === method.payment_method_id
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border hover:border-primary/50'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center space-x-3 flex-1">
+                                <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                                  <CreditCard className="w-6 h-6 text-primary" />
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center space-x-2 mb-1">
+                                    <span 
+                                      className="text-foreground font-medium"
+                                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                                    >
+                                      {getPaymentTypeLabel(method.payment_type)}
+                                    </span>
+                                    {method.is_default && (
+                                      <span className="flex items-center space-x-1 px-2 py-0.5 text-xs rounded-full bg-primary/10 text-primary">
+                                        <Star className="w-3 h-3 fill-current" />
+                                        <span>Default</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p 
+                                    className="text-sm text-muted-foreground"
+                                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                  >
+                                    {method.card_last_four ? formatCardNumber(method.card_last_four) : method.card_holder_name}
+                                  </p>
+                                  {method.expiry_date && (
+                                    <p 
+                                      className="text-xs text-muted-foreground"
+                                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                                    >
+                                      Expires {method.expiry_date}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                {!method.is_default && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSetDefaultPaymentMethod(method.payment_method_id);
+                                    }}
+                                    className="p-2 text-muted-foreground hover:text-primary transition-colors"
+                                    title="Set as default"
+                                  >
+                                    <Star className="w-4 h-4" />
+                                  </button>
+                                )}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (confirm('Are you sure you want to delete this payment method?')) {
+                                      handleDeletePaymentMethod(method.payment_method_id);
+                                    }
+                                  }}
+                                  className="p-2 text-muted-foreground hover:text-red-500 transition-colors"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                                {selectedPaymentMethod?.payment_method_id === method.payment_method_id && (
+                                  <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center">
+                                    <Check className="w-4 h-4 text-primary-foreground" />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Card Details Form */}
-                {paymentMethod === 'card' && (
+                {paymentMethod === 'card' && !useSavedPaymentMethod && (
                   <div className="space-y-4 pt-4">
                     <div>
                       <label 
@@ -591,6 +799,36 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                           style={{ fontFamily: 'Cormorant Garamond, serif' }}
                         />
                       </div>
+                    </div>
+
+                    {/* Save Payment Method Checkbox - THE FEATURE YOU ASKED FOR! */}
+                    <div className="flex items-start space-x-3 p-4 bg-primary/5 rounded-lg border-2 border-primary/20">
+                      <input
+                        type="checkbox"
+                        id="saveCard"
+                        checked={saveCard}
+                        onChange={(e) => setSaveCard(e.target.checked)}
+                        className="w-5 h-5 mt-0.5 rounded border-border text-primary focus:ring-2 focus:ring-primary cursor-pointer"
+                      />
+                      <label 
+                        htmlFor="saveCard" 
+                        className="flex-1 cursor-pointer"
+                      >
+                        <div className="flex items-center space-x-2 mb-1">
+                          <span 
+                            className="text-foreground font-medium"
+                            style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                          >
+                            💾 Save this payment method for future purchases
+                          </span>
+                        </div>
+                        <p 
+                          className="text-sm text-muted-foreground"
+                          style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                        >
+                          Your card will be securely saved for faster checkout next time. Only the last 4 digits will be stored.
+                        </p>
+                      </label>
                     </div>
                   </div>
                 )}

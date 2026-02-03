@@ -1,7 +1,8 @@
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Sparkles, TrendingUp, Truck, Info, CreditCard, ShoppingCart } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
-import { fashionProducts, decorationProducts, accessoryProducts, furnitureProducts, paintingProducts, Product } from '../lib/mock-data';
+import { Product } from '../lib/mock-data';
+import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 import { ProductCarousel } from './ProductCarousel';
 import { ProductDetailModal } from './ProductDetailModal';
@@ -13,7 +14,8 @@ interface HomePageProps {
 }
 
 export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
-  const trendingProducts = [...fashionProducts.slice(0, 4), ...decorationProducts.slice(0, 4)];
+  const { products: allProducts } = useProducts();
+  const trendingProducts = allProducts.slice(0, 8);
   const heroRef = useRef<HTMLDivElement>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
@@ -359,7 +361,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <ProductCarousel products={fashionProducts} onProductClick={onProductSelect} />
+            <ProductCarousel products={allProducts} onProductClick={onProductSelect} />
           </div>
 
           {/* Decorations Products */}
@@ -380,7 +382,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <ProductCarousel products={decorationProducts} onProductClick={onProductSelect} />
+            <ProductCarousel products={allProducts} onProductClick={onProductSelect} />
           </div>
 
           {/* Accessories Products */}
@@ -401,7 +403,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <ProductCarousel products={accessoryProducts} onProductClick={onProductSelect} />
+            <ProductCarousel products={allProducts} onProductClick={onProductSelect} />
           </div>
 
           {/* Furniture Products */}
@@ -422,7 +424,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <ProductCarousel products={furnitureProducts} onProductClick={onProductSelect} />
+            <ProductCarousel products={allProducts} onProductClick={onProductSelect} />
           </div>
 
           {/* Paintings Products */}
@@ -443,7 +445,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <ProductCarousel products={paintingProducts} onProductClick={onProductSelect} />
+            <ProductCarousel products={allProducts} onProductClick={onProductSelect} />
           </div>
         </div>
       </section>

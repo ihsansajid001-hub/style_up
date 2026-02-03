@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './lib/auth-context';
 import { AdminAuthProvider, useAdminAuth } from './lib/admin-auth-context';
 import { CartProvider } from './lib/cart-context';
 import { WishlistProvider } from './lib/wishlist-context';
+import { ProductsProvider } from './lib/products-context';
 import { ReviewsProvider } from './lib/reviews-context';
 import { ThemeProvider } from './lib/theme-context';
 import { Navbar } from './components/Navbar';
@@ -219,13 +220,15 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
           <AdminAuthProvider>
-            <CartProvider>
-              <WishlistProvider>
-                <ReviewsProvider>
-                  <AppContent />
-                </ReviewsProvider>
-              </WishlistProvider>
-            </CartProvider>
+            <ProductsProvider>
+              <CartProvider>
+                <WishlistProvider>
+                  <ReviewsProvider>
+                    <AppContent />
+                  </ReviewsProvider>
+                </WishlistProvider>
+              </CartProvider>
+            </ProductsProvider>
           </AdminAuthProvider>
         </AuthProvider>
       </ThemeProvider>

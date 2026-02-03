@@ -1,7 +1,7 @@
 // Mock product data for Style Up e-commerce
 
 export interface Product {
-  id: number;
+  id: string;
   name: string;
   price: number;
   category: string;

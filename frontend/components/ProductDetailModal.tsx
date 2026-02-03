@@ -16,7 +16,7 @@ interface ProductDetailModalProps {
 
 export function ProductDetailModal({ product, onClose, onNavigate }: ProductDetailModalProps) {
   const { addItem } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
   
   const [selectedColor, setSelectedColor] = useState<string>('');
@@ -83,6 +83,11 @@ export function ProductDetailModal({ product, onClose, onNavigate }: ProductDeta
         onClose();
         onNavigate('register');
       }
+      return;
+    }
+
+    if (user?.accountType !== 'user') {
+      toast.error('Wishlist is only available for customers');
       return;
     }
     
@@ -301,18 +306,21 @@ export function ProductDetailModal({ product, onClose, onNavigate }: ProductDeta
                   <span>{isOutOfStock ? 'Out of Stock' : 'Add to Cart'}</span>
                 </motion.button>
 
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handleToggleWishlist}
-                  className={`w-14 h-14 rounded-lg flex items-center justify-center transition-all shadow-lg ${
-                    inWishlist
-                      ? 'bg-red-600 text-white'
-                      : 'bg-secondary text-foreground hover:bg-secondary/80'
-                  }`}
-                >
-                  <Heart className={`w-6 h-6 ${inWishlist ? 'fill-white' : ''}`} />
-                </motion.button>
+                {/* Wishlist Button - Only show for customers */}
+                {user?.accountType === 'user' && (
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={handleToggleWishlist}
+                    className={`w-14 h-14 rounded-lg flex items-center justify-center transition-all shadow-lg ${
+                      inWishlist
+                        ? 'bg-red-600 text-white'
+                        : 'bg-secondary text-foreground hover:bg-secondary/80'
+                    }`}
+                  >
+                    <Heart className={`w-6 h-6 ${inWishlist ? 'fill-white' : ''}`} />
+                  </motion.button>
+                )}
               </div>
 
               {/* Selected Summary */}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Filter } from 'lucide-react';
-import { fashionProducts, categories, Product } from '../lib/mock-data';
+import { categories, Product } from '../lib/mock-data';
+import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 
 interface FashionPageProps {
@@ -10,12 +11,13 @@ interface FashionPageProps {
 }
 
 export function FashionPage({ onProductSelect, onNavigate }: FashionPageProps) {
+  const { products: allProducts } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
 
   // Filter products
-  const filteredProducts = fashionProducts.filter((product) => {
-    const categoryMatch = selectedCategory === 'all' || product.category === selectedCategory;
+  const filteredProducts = allProducts.filter((product) => {
+    const categoryMatch = selectedCategory === 'all' || product.category.toLowerCase() === selectedCategory.toLowerCase();
     
     let priceMatch = true;
     if (priceRange === 'under100') {

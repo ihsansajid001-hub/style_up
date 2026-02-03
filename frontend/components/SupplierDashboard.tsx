@@ -2,6 +2,7 @@ import { getProducts, saveProducts, getOrders, getSuppliers, syncSupplierStats, 
 import { getSupplierProducts, createSupplierProduct, updateSupplierProduct } from '../lib/supplier-api-service';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { SafeImage } from './SafeImage';
 import { 
   Package, 
   TrendingUp, 
@@ -704,9 +705,6 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                           Stock
                         </th>
                         <th className="text-left px-6 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                          Status
-                        </th>
-                        <th className="text-left px-6 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
                           Sales
                         </th>
                         <th className="text-right px-6 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
@@ -717,7 +715,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                     <tbody>
                       {filteredProducts.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
+                          <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
                             <Package className="w-12 h-12 mx-auto mb-2 opacity-50" />
                             <p>No products found. Add your first product!</p>
                           </td>
@@ -728,7 +726,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                             <td className="px-6 py-4">
                               <div className="flex items-center space-x-3">
                                 {product.image ? (
-                                  <img src={product.image} alt={product.name} className="w-12 h-12 rounded-lg object-cover" />
+                                  <SafeImage src={product.image} alt={product.name} className="w-12 h-12 rounded-lg object-cover" />
                                 ) : (
                                   <div className="w-12 h-12 rounded-lg bg-secondary flex items-center justify-center">
                                     <ImageIcon className="w-6 h-6 text-muted-foreground" />
@@ -757,26 +755,6 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                                 )}
                                 {product.stock > 0 && product.stock <= 5 && (
                                   <AlertCircle className="w-4 h-4 text-orange-600" />
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4">
-                              <div className="flex flex-col gap-1">
-                                {/* Approval Status */}
-                                <span className={`text-xs px-3 py-1 rounded-full border inline-block w-fit ${
-                                  (product as any).approval_status === 'APPROVED' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
-                                  (product as any).approval_status === 'REJECTED' ? 'bg-red-500/10 text-red-600 border-red-500/20' :
-                                  'bg-yellow-500/10 text-yellow-600 border-yellow-500/20'
-                                }`}>
-                                  {(product as any).approval_status === 'APPROVED' ? '✓ Approved' :
-                                   (product as any).approval_status === 'REJECTED' ? '✗ Rejected' :
-                                   '⏳ Pending Approval'}
-                                </span>
-                                {/* Stock Status */}
-                                {product.stock === 0 && (
-                                  <span className="text-xs px-2 py-0.5 rounded bg-red-500/10 text-red-600 border border-red-500/20 inline-block w-fit">
-                                    Out of Stock
-                                  </span>
                                 )}
                               </div>
                             </td>
@@ -918,7 +896,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                           >
                             <div className="flex items-center space-x-3">
                               {product.image ? (
-                                <img src={product.image} alt={product.name} className="w-10 h-10 rounded object-cover" />
+                                <SafeImage src={product.image} alt={product.name} className="w-10 h-10 rounded object-cover" />
                               ) : (
                                 <div className="w-10 h-10 rounded bg-secondary flex items-center justify-center">
                                   <Package className="w-5 h-5 text-muted-foreground" />
@@ -986,7 +964,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
 
               <div className="space-y-4">
                 {viewingProduct.image && (
-                  <img src={viewingProduct.image} alt={viewingProduct.name} className="w-full h-64 object-cover rounded-lg" />
+                  <SafeImage src={viewingProduct.image} alt={viewingProduct.name} className="w-full h-64 object-cover rounded-lg" />
                 )}
                 <div className="grid grid-cols-2 gap-4">
                   <div>

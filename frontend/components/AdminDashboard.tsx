@@ -6,9 +6,6 @@ import {
   LayoutDashboard, BarChart3, Settings, LogOut, Bell, Clock, 
   Activity, Trash2, ChevronRight, Moon, Sun 
 } from 'lucide-react';
-import { getUsers, getProducts, getSuppliers, getOrders } from '../lib/data-store';
-import { getActivityLogs } from '../lib/activity-logger';
-import { getUnreadCount } from '../lib/notification-service';
 import { useAdminAuth } from '../lib/admin-auth-context';
 import { useTheme } from '../lib/theme-context';
 import { UserManagement } from './admin/UserManagement';
@@ -41,69 +38,62 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     confirmPassword: ''
   });
 
-  // Real stats from centralized data
+  // Real stats from backend API
   const [stats, setStats] = useState({
-    totalUsers: 0,
+    totalCustomers: 0,
     totalSuppliers: 0,
     totalProducts: 0,
     totalOrders: 0,
     totalRevenue: 0,
-    monthlyGrowth: 12.5
+    monthlyGrowth: 0,
+    pendingApprovals: 0,
+    unreadNotifications: 0
   });
 
-  // Load real data on mount and when view changes
+  const [recentCustomers, setRecentCustomers] = useState<any[]>([]);
+  const [recentOrders, setRecentOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Load real data from backend API
   useEffect(() => {
-    loadStats();
+    if (activeView === 'overview') {
+      loadDashboardStats();
+    }
   }, [activeView]);
 
-  const loadStats = () => {
-    const users = getUsers();
-    const products = getProducts();
-    const suppliers = getSuppliers();
-    const orders = getOrders();
+  const loadDashboardStats = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('adminToken');
+      
+      if (!token) {
+        toast.error('Authentication required');
+        return;
+      }
 
-    const revenue = orders
-      .filter(o => o.paymentStatus === 'paid')
-      .reduce((sum, o) => sum + o.total, 0);
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/admin/dashboard-stats.php`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
 
-    setStats({
-      totalUsers: users.length,
-      totalSuppliers: suppliers.length,
-      totalProducts: products.length,
-      totalOrders: orders.length,
-      totalRevenue: revenue,
-      monthlyGrowth: 12.5
-    });
-  };
+      const data = await response.json();
 
-  // Get real recent users and orders
-  const getRecentUsers = () => {
-    const users = getUsers();
-    return users
-      .sort((a, b) => new Date(b.joinDate).getTime() - new Date(a.joinDate).getTime())
-      .slice(0, 3)
-      .map(u => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        accountType: u.role,
-        status: u.status,
-        joinedAt: u.joinDate
-      }));
-  };
-
-  const getRecentOrders = () => {
-    const orders = getOrders();
-    return orders
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 3)
-      .map(o => ({
-        id: o.orderNumber,
-        customer: o.shippingAddress.fullName,
-        amount: o.total,
-        status: o.status,
-        date: o.date
-      }));
+      if (data.success) {
+        setStats(data.data.stats);
+        setRecentCustomers(data.data.recentCustomers || []);
+        setRecentOrders(data.data.recentOrders || []);
+      } else {
+        toast.error(data.message || 'Failed to load dashboard statistics');
+      }
+    } catch (error) {
+      console.error('Error loading dashboard stats:', error);
+      toast.error('Failed to load dashboard statistics');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSignOut = () => {
@@ -475,141 +465,149 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
             {/* Overview Tab */}
             {activeView === 'overview' && (
               <div className="space-y-6">
-                {/* Stats Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="bg-card rounded-xl p-6 border border-border"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="p-3 bg-blue-500/10 rounded-lg">
-                        <Users className="w-6 h-6 text-blue-600" />
-                      </div>
-                      <span className="text-sm text-green-600 flex items-center">
-                        <TrendingUp className="w-4 h-4 mr-1" />
-                        +8.2%
-                      </span>
-                    </div>
-                    <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {stats.totalUsers.toLocaleString()}
-                    </h3>
-                    <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Total Customers
-                    </p>
-                  </motion.div>
+                {loading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Stats Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="bg-card rounded-xl p-6 border border-border"
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="p-3 bg-blue-500/10 rounded-lg">
+                            <Users className="w-6 h-6 text-blue-600" />
+                          </div>
+                          <span className="text-sm text-green-600 flex items-center">
+                            <TrendingUp className="w-4 h-4 mr-1" />
+                            +8.2%
+                          </span>
+                        </div>
+                        <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                          {stats.totalCustomers.toLocaleString()}
+                        </h3>
+                        <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          Total Customers
+                        </p>
+                      </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
-                    className="bg-card rounded-xl p-6 border border-border"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="p-3 bg-purple-500/10 rounded-lg">
-                        <Store className="w-6 h-6 text-purple-600" />
-                      </div>
-                      <span className="text-sm text-green-600 flex items-center">
-                        <TrendingUp className="w-4 h-4 mr-1" />
-                        +5.4%
-                      </span>
-                    </div>
-                    <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {stats.totalSuppliers}
-                    </h3>
-                    <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Active Suppliers
-                    </p>
-                  </motion.div>
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.1 }}
+                        className="bg-card rounded-xl p-6 border border-border"
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="p-3 bg-purple-500/10 rounded-lg">
+                            <Store className="w-6 h-6 text-purple-600" />
+                          </div>
+                          <span className="text-sm text-green-600 flex items-center">
+                            <TrendingUp className="w-4 h-4 mr-1" />
+                            +5.4%
+                          </span>
+                        </div>
+                        <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                          {stats.totalSuppliers}
+                        </h3>
+                        <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          Active Suppliers
+                        </p>
+                      </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.2 }}
-                    className="bg-card rounded-xl p-6 border border-border"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="p-3 bg-primary/10 rounded-lg">
-                        <Package className="w-6 h-6 text-primary" />
-                      </div>
-                      <span className="text-sm text-green-600 flex items-center">
-                        <TrendingUp className="w-4 h-4 mr-1" />
-                        +12.8%
-                      </span>
-                    </div>
-                    <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {stats.totalProducts}
-                    </h3>
-                    <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Total Products
-                    </p>
-                  </motion.div>
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.2 }}
+                        className="bg-card rounded-xl p-6 border border-border"
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="p-3 bg-primary/10 rounded-lg">
+                            <Package className="w-6 h-6 text-primary" />
+                          </div>
+                          <span className="text-sm text-green-600 flex items-center">
+                            <TrendingUp className="w-4 h-4 mr-1" />
+                            +12.8%
+                          </span>
+                        </div>
+                        <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                          {stats.totalProducts}
+                        </h3>
+                        <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          Total Products
+                        </p>
+                      </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.3 }}
-                    className="bg-card rounded-xl p-6 border border-border"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="p-3 bg-green-500/10 rounded-lg">
-                        <ShoppingCart className="w-6 h-6 text-green-600" />
-                      </div>
-                      <span className="text-sm text-green-600 flex items-center">
-                        <TrendingUp className="w-4 h-4 mr-1" />
-                        +15.3%
-                      </span>
-                    </div>
-                    <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {stats.totalOrders.toLocaleString()}
-                    </h3>
-                    <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Total Orders
-                    </p>
-                  </motion.div>
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.3 }}
+                        className="bg-card rounded-xl p-6 border border-border"
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="p-3 bg-green-500/10 rounded-lg">
+                            <ShoppingCart className="w-6 h-6 text-green-600" />
+                          </div>
+                          <span className="text-sm text-green-600 flex items-center">
+                            <TrendingUp className="w-4 h-4 mr-1" />
+                            +15.3%
+                          </span>
+                        </div>
+                        <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                          {stats.totalOrders.toLocaleString()}
+                        </h3>
+                        <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          Total Orders
+                        </p>
+                      </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.4 }}
-                    className="bg-card rounded-xl p-6 border border-border"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="p-3 bg-amber-500/10 rounded-lg">
-                        <DollarSign className="w-6 h-6 text-amber-600" />
-                      </div>
-                      <span className="text-sm text-green-600 flex items-center">
-                        <TrendingUp className="w-4 h-4 mr-1" />
-                        +{stats.monthlyGrowth}%
-                      </span>
-                    </div>
-                    <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      ${stats.totalRevenue.toLocaleString()}
-                    </h3>
-                    <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Total Revenue
-                    </p>
-                  </motion.div>
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.4 }}
+                        className="bg-card rounded-xl p-6 border border-border"
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="p-3 bg-amber-500/10 rounded-lg">
+                            <DollarSign className="w-6 h-6 text-amber-600" />
+                          </div>
+                          <span className={`text-sm flex items-center ${stats.monthlyGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            <TrendingUp className="w-4 h-4 mr-1" />
+                            {stats.monthlyGrowth >= 0 ? '+' : ''}{stats.monthlyGrowth}%
+                          </span>
+                        </div>
+                        <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                          ${stats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </h3>
+                        <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          Total Revenue
+                        </p>
+                      </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.5 }}
-                    className="bg-card rounded-xl p-6 border border-border"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="p-3 bg-emerald-500/10 rounded-lg">
-                        <TrendingUp className="w-6 h-6 text-emerald-600" />
-                      </div>
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.5 }}
+                        className="bg-card rounded-xl p-6 border border-border"
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="p-3 bg-emerald-500/10 rounded-lg">
+                            <TrendingUp className="w-6 h-6 text-emerald-600" />
+                          </div>
+                        </div>
+                        <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                          {stats.monthlyGrowth >= 0 ? '+' : ''}{stats.monthlyGrowth}%
+                        </h3>
+                        <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          Monthly Growth
+                        </p>
+                      </motion.div>
                     </div>
-                    <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {stats.monthlyGrowth}%
-                    </h3>
-                    <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Monthly Growth
-                    </p>
-                  </motion.div>
-                </div>
+                  </>
+                )}
 
                 {/* Recent Activity */}
                 <div className="grid lg:grid-cols-2 gap-6">
@@ -632,25 +630,29 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                       </button>
                     </div>
                     <div className="space-y-3">
-                      {getRecentUsers().map((user) => (
-                        <div key={user.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
-                          <div>
-                            <p className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                              {user.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                              {user.email}
-                            </p>
+                      {recentCustomers.length > 0 ? (
+                        recentCustomers.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
+                            <div>
+                              <p className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                                {user.name}
+                              </p>
+                              <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                                {user.email}
+                              </p>
+                            </div>
+                            <span className={`text-xs px-3 py-1 rounded-full ${
+                              user.accountType === 'supplier' 
+                                ? 'bg-purple-500/10 text-purple-600' 
+                                : 'bg-blue-500/10 text-blue-600'
+                            }`}>
+                              {user.accountType}
+                            </span>
                           </div>
-                          <span className={`text-xs px-3 py-1 rounded-full ${
-                            user.accountType === 'supplier' 
-                              ? 'bg-purple-500/10 text-purple-600' 
-                              : 'bg-blue-500/10 text-blue-600'
-                          }`}>
-                            {user.accountType}
-                          </span>
-                        </div>
-                      ))}
+                        ))
+                      ) : (
+                        <p className="text-center text-muted-foreground py-4">No customers yet</p>
+                      )}
                     </div>
                   </div>
 
@@ -673,27 +675,33 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                       </button>
                     </div>
                     <div className="space-y-3">
-                      {getRecentOrders().map((order) => (
-                        <div key={order.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
-                          <div>
-                            <p className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                              {order.id}
-                            </p>
-                            <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                              {order.customer} • ${order.amount}
-                            </p>
+                      {recentOrders.length > 0 ? (
+                        recentOrders.map((order) => (
+                          <div key={order.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
+                            <div>
+                              <p className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                                {order.order_number || order.id}
+                              </p>
+                              <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                                {order.customer} • ${order.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </p>
+                            </div>
+                            <span className={`text-xs px-3 py-1 rounded-full ${
+                              order.status === 'delivered' || order.status === 'completed'
+                                ? 'bg-green-500/10 text-green-600'
+                                : order.status === 'pending'
+                                ? 'bg-yellow-500/10 text-yellow-600'
+                                : order.status === 'cancelled'
+                                ? 'bg-red-500/10 text-red-600'
+                                : 'bg-blue-500/10 text-blue-600'
+                            }`}>
+                              {order.status}
+                            </span>
                           </div>
-                          <span className={`text-xs px-3 py-1 rounded-full ${
-                            order.status === 'delivered' 
-                              ? 'bg-green-500/10 text-green-600' 
-                              : order.status === 'shipped'
-                              ? 'bg-blue-500/10 text-blue-600'
-                              : 'bg-yellow-500/10 text-yellow-600'
-                          }`}>
-                            {order.status}
-                          </span>
-                        </div>
-                      ))}
+                        ))
+                      ) : (
+                        <p className="text-center text-muted-foreground py-4">No orders yet</p>
+                      )}
                     </div>
                   </div>
                 </div>

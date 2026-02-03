@@ -17,7 +17,7 @@ interface ProductCardProps {
 
 export function ProductCard({ product, index, onProductSelect, onProductClick, onNavigate }: ProductCardProps) {
   const { addItem } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
 
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -67,6 +67,12 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
       }
       return;
     }
+
+    // Check if user is a customer (not supplier)
+    if (user?.accountType !== 'user') {
+      toast.error('Wishlist is only available for customers');
+      return;
+    }
     
     try {
       if (isInWishlist(product.id)) {
@@ -83,6 +89,7 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
 
   const inWishlist = isInWishlist(product.id);
   const isOutOfStock = product.stock === 0;
+  const isCustomer = user?.accountType === 'user';
   const isLowStock = product.stock > 0 && product.stock <= 5;
   
   const handleProductClick = () => {
@@ -125,19 +132,21 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
             </div>
           )}
           
-          {/* Wishlist Button (Top Right) */}
-          <button
-            onClick={handleToggleWishlist}
-            className="absolute top-3 right-3 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white transition-all shadow-lg z-10"
-          >
-            <Heart 
-              className={`w-5 h-5 transition-all ${
-                inWishlist 
-                  ? 'text-red-600 fill-red-600' 
-                  : 'text-muted-foreground hover:text-red-600'
-              }`} 
-            />
-          </button>
+          {/* Wishlist Button (Top Right) - Only show for customers */}
+          {isCustomer && (
+            <button
+              onClick={handleToggleWishlist}
+              className="absolute top-3 right-3 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white transition-all shadow-lg z-10"
+            >
+              <Heart 
+                className={`w-5 h-5 transition-all ${
+                  inWishlist 
+                    ? 'text-red-600 fill-red-600' 
+                    : 'text-muted-foreground hover:text-red-600'
+                }`} 
+              />
+            </button>
+          )}
           
           {/* Overlay on Hover - Only show if not out of stock */}
           {!isOutOfStock && (

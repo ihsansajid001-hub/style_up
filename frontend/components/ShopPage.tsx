@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Filter, ArrowLeft } from 'lucide-react';
-import { fashionProducts, decorationProducts, categories, Product } from '../lib/mock-data';
+import { categories, Product } from '../lib/mock-data';
+import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 import { ExhibitionHero } from './ExhibitionHero';
 import { PaintingsShop } from './PaintingsShop';
@@ -13,6 +14,7 @@ interface ShopPageProps {
 }
 
 export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopPageProps = {}) {
+  const { products: allProducts, loading } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedType, setSelectedType] = useState('all'); // 'all', 'fashion', 'decorations', 'furniture', 'accessories', 'paintings'
   const [priceRange, setPriceRange] = useState('all');
@@ -47,12 +49,6 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
     }
   }, [initialCategory]);
 
-  // Combine all products
-  const allProducts = [
-    ...fashionProducts.map(p => ({ ...p, type: 'fashion' })),
-    ...decorationProducts.map(p => ({ ...p, type: 'decorations' }))
-  ];
-
   // Build available categories list - use ONLY database categories
   const availableCategories = ['All'];
   
@@ -64,7 +60,7 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
   // Filter products
   const filteredProducts = allProducts.filter((product) => {
     const typeMatch = selectedType === 'all' || product.type === selectedType;
-    const categoryMatch = selectedCategory === 'all' || product.category === selectedCategory;
+    const categoryMatch = selectedCategory === 'all' || product.category.toLowerCase() === selectedCategory.toLowerCase();
     
     let priceMatch = true;
     if (priceRange === 'under100') {

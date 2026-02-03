@@ -33,11 +33,12 @@ const WishlistContext = createContext<WishlistContextType | undefined>(undefined
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const { isAuthenticated, token } = useAuth();
+  const { isAuthenticated, token, user } = useAuth();
 
   // Fetch wishlist from backend
   const fetchWishlist = async () => {
-    if (!isAuthenticated || !token) {
+    // Only fetch wishlist for customers, not suppliers or admins
+    if (!isAuthenticated || !token || !user || user.accountType !== 'user') {
       setItems([]);
       return;
     }
@@ -63,14 +64,18 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Load wishlist when user logs in
+  // Load wishlist when user logs in (only for customers)
   useEffect(() => {
     fetchWishlist();
-  }, [isAuthenticated, token]);
+  }, [isAuthenticated, token, user?.accountType]);
 
   const addToWishlist = async (productId: string) => {
     if (!isAuthenticated || !token) {
       throw new Error('Please login to add items to wishlist');
+    }
+
+    if (user?.accountType !== 'user') {
+      throw new Error('Wishlist is only available for customers');
     }
 
     try {
@@ -97,7 +102,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   };
 
   const removeFromWishlist = async (productId: string) => {
-    if (!isAuthenticated || !token) {
+    if (!isAuthenticated || !token || user?.accountType !== 'user') {
       return;
     }
 
@@ -127,7 +132,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   };
 
   const clearWishlist = async () => {
-    if (!isAuthenticated || !token) {
+    if (!isAuthenticated || !token || user?.accountType !== 'user') {
       return;
     }
 
