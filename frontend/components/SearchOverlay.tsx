@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X } from 'lucide-react';
-import { fashionProducts, decorationProducts, Product } from '../lib/mock-data';
+import { Product } from '../lib/mock-data';
+import { useProducts } from '../lib/products-context';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 
 interface SearchOverlayProps {
@@ -87,12 +88,10 @@ function searchProducts(query: string, products: Product[]): Product[] {
 }
 
 export function SearchOverlay({ isOpen, onClose, onNavigate }: SearchOverlayProps) {
+  const { products: allProducts } = useProducts();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
-  
-  // Combine all products
-  const allProducts = [...fashionProducts, ...decorationProducts];
   
   // Real-time search as user types
   useEffect(() => {
@@ -102,7 +101,7 @@ export function SearchOverlay({ isOpen, onClose, onNavigate }: SearchOverlayProp
     } else {
       setSearchResults([]);
     }
-  }, [searchQuery]);
+  }, [searchQuery, allProducts]);
   
   // Auto-focus input when overlay opens
   useEffect(() => {

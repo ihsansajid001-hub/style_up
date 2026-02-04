@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Filter } from 'lucide-react';
-import { paintingProducts, Product } from '../lib/mock-data';
+import { Product } from '../lib/mock-data';
+import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 
 interface PaintingsShopProps {
@@ -9,12 +10,21 @@ interface PaintingsShopProps {
 }
 
 export function PaintingsShop({ onProductSelect }: PaintingsShopProps) {
+  const { products: allProducts, loading } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
 
   const categories = ['all', 'abstract', 'landscape', 'portrait', 'modern'];
 
-  // Filter paintings
+  // Filter paintings from real database products
+  const paintingProducts = allProducts.filter(p => 
+    p.category === 'paintings' || 
+    p.category === 'abstract' || 
+    p.category === 'landscape' || 
+    p.category === 'portrait' || 
+    p.category === 'modern'
+  );
+
   const filteredProducts = paintingProducts.filter((product) => {
     const categoryMatch = selectedCategory === 'all' || product.category === selectedCategory;
     

@@ -66,8 +66,11 @@ try {
         $params['size'] = $data['size'];
     }
     
-    if (isset($data['category'])) {
-        // Get category ID
+    if (isset($data['category_id'])) {
+        $updateFields[] = "category_id = :category_id";
+        $params['category_id'] = $data['category_id'];
+    } elseif (isset($data['category'])) {
+        // Get category ID from name
         $stmt = $db->prepare("SELECT category_id FROM category WHERE category_name = :category_name");
         $stmt->execute(['category_name' => $data['category']]);
         $category = $stmt->fetch();

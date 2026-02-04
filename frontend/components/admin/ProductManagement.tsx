@@ -6,6 +6,7 @@ import { AddProductModal } from '../AddProductModal'; // Used for editing only
 import { addToTrash } from '../../lib/trash-manager';
 import { getAllProducts, updateProduct, deleteProduct, getProductAnalytics } from '../../lib/admin-api-service';
 import { SafeImage } from '../SafeImage';
+import { productSyncService } from '../../lib/product-sync-service';
 
 interface Product {
   id: string;
@@ -105,9 +106,48 @@ export function ProductManagement() {
     }
   };
 
-  // Load products on mount
+  // Load products on mount and listen for sync events
   useEffect(() => {
     loadProducts();
+    
+    // Subscribe to product sync events
+    const unsubscribeCreated = productSyncService.on('product-created', () => {
+      console.log('🔄 Product created - refreshing admin view');
+      loadProducts();
+    });
+    
+    const unsubscribeUpdated = productSyncService.on('product-updated', () => {
+      console.log('🔄 Product updated - refreshing admin view');
+      loadProducts();
+    });
+    
+    const unsubscribeDeleted = productSyncService.on('product-deleted', () => {
+      console.log('🔄 Product deleted - refreshing admin view');
+      loadProducts();
+    });
+    
+    const unsubscribeApproved = productSyncService.on('product-approved', () => {
+      console.log('🔄 Product approved - refreshing admin view');
+      loadProducts();
+    });
+    
+    const unsubscribeRejected = productSyncService.on('product-rejected', () => {
+      console.log('🔄 Product rejected - refreshing admin view');
+      loadProducts();
+    });
+    
+    // Start auto-refresh every 10 seconds
+    productSyncService.startAutoRefresh(10000);
+    
+    // Cleanup
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+      unsubscribeApproved();
+      unsubscribeRejected();
+      productSyncService.stopAutoRefresh();
+    };
   }, []);
 
   const categories = ['all', 'Fashion', 'Paintings', 'Decorations', 'Accessories'];

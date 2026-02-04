@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Filter } from 'lucide-react';
-import { decorationProducts, categories, Product } from '../lib/mock-data';
+import { categories, Product } from '../lib/mock-data';
+import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 
 interface DecorationsPageProps {
@@ -10,8 +11,16 @@ interface DecorationsPageProps {
 }
 
 export function DecorationsPage({ onProductSelect, onNavigate }: DecorationsPageProps) {
+  const { products: allProducts, loading } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
+
+  // Filter decorations from real database products
+  const decorationProducts = allProducts.filter(p => 
+    p.category === 'decorations' || 
+    p.category === 'home-decor' || 
+    p.category === 'accessories'
+  );
 
   // Filter products
   const filteredProducts = decorationProducts.filter((product) => {

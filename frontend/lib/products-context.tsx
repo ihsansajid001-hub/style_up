@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { productSyncService } from './product-sync-service';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
 
@@ -66,6 +67,41 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     fetchProducts();
+    
+    // Subscribe to product sync events - only refresh for approved products
+    const unsubscribeCreated = productSyncService.on('product-created', () => {
+      console.log('🔄 Product created - checking if approved for public view');
+      fetchProducts();
+    });
+    
+    const unsubscribeUpdated = productSyncService.on('product-updated', () => {
+      console.log('🔄 Product updated - refreshing public view');
+      fetchProducts();
+    });
+    
+    const unsubscribeDeleted = productSyncService.on('product-deleted', () => {
+      console.log('🔄 Product deleted - refreshing public view');
+      fetchProducts();
+    });
+    
+    const unsubscribeApproved = productSyncService.on('product-approved', () => {
+      console.log('🔄 Product approved - adding to public view');
+      fetchProducts();
+    });
+    
+    const unsubscribeRejected = productSyncService.on('product-rejected', () => {
+      console.log('🔄 Product rejected - removing from public view');
+      fetchProducts();
+    });
+    
+    // Cleanup
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+      unsubscribeApproved();
+      unsubscribeRejected();
+    };
   }, []);
 
   const refreshProducts = async () => {

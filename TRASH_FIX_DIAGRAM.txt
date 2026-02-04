@@ -1,0 +1,305 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    TRASH/DELETE PRODUCT - FIX DIAGRAM                        ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                              BEFORE (BROKEN)                                 │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+    ┌─────────────┐
+    │   Browser   │
+    │  (Admin)    │
+    └──────┬──────┘
+           │ Click Delete Product
+           ↓
+    ┌─────────────────────────────┐
+    │  Frontend (React)           │
+    │  Port: 5173                 │
+    │                             │
+    │  API URL:                   │
+    │  ❌ styleup-api/api         │  ← WRONG PATH!
+    └──────┬──────────────────────┘
+           │ POST /admin/products/delete.php
+           ↓
+    ┌─────────────────────────────┐
+    │  Backend (PHP)              │
+    │  Path: styleup/backend      │  ← CORRECT PATH
+    │                             │
+    │  ❌ 404 NOT FOUND           │  ← Can't find endpoint!
+    └─────────────────────────────┘
+           │
+           ↓
+    ┌─────────────────────────────┐
+    │  Error Response             │
+    │  "Product not found"        │
+    └─────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                              AFTER (FIXED)                                   │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+    ┌─────────────┐
+    │   Browser   │
+    │  (Admin)    │
+    └──────┬──────┘
+           │ Click Delete Product
+           ↓
+    ┌─────────────────────────────┐
+    │  Frontend (React)           │
+    │  Port: 5173                 │
+    │                             │
+    │  API URL:                   │
+    │  ✅ styleup/backend/api     │  ← CORRECT PATH!
+    └──────┬──────────────────────┘
+           │ POST /admin/products/delete.php
+           │ { id: 123, reason: "..." }
+           ↓
+    ┌─────────────────────────────┐
+    │  Backend (PHP)              │
+    │  Path: styleup/backend      │  ← MATCHES!
+    │                             │
+    │  ✅ Endpoint Found          │
+    │  ✅ Product Found           │
+    │  ✅ Moved to Trash          │
+    │  ✅ Supplier Notified       │
+    └──────┬──────────────────────┘
+           │
+           ↓
+    ┌─────────────────────────────┐
+    │  Database (MySQL)           │
+    │                             │
+    │  1. Update products:        │
+    │     status = 'INACTIVE'     │
+    │                             │
+    │  2. Insert into trash:      │
+    │     product_id = 123        │
+    │     deleted_by = admin_id   │
+    │                             │
+    │  3. Insert notification:    │
+    │     user_id = supplier_id   │
+    │     message = "Product..."  │
+    └──────┬──────────────────────┘
+           │
+           ↓
+    ┌─────────────────────────────┐
+    │  Success Response           │
+    │  "Product deleted"          │
+    │  "Supplier notified"        │
+    └─────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                           DATA FLOW DIAGRAM                                  │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+    REAL DATA ONLY (After Fix):
+
+    ┌──────────────┐
+    │   Database   │  ← Single source of truth
+    │  style_up_db │
+    └──────┬───────┘
+           │
+           │ SELECT * FROM products
+           │
+           ↓
+    ┌──────────────────────────┐
+    │  Backend API             │
+    │  /admin/products/        │
+    │  get-all.php             │
+    └──────┬───────────────────┘
+           │
+           │ JSON Response
+           │ [{ id: 1, name: "..." }, ...]
+           │
+           ↓
+    ┌──────────────────────────┐
+    │  Frontend State          │
+    │  products = [...]        │
+    └──────┬───────────────────┘
+           │
+           │ Render
+           │
+           ↓
+    ┌──────────────────────────┐
+    │  Admin Panel UI          │
+    │  Shows REAL products     │
+    │  with REAL IDs           │
+    └──────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                         DELETE FLOW (DETAILED)                               │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+    Step 1: User Action
+    ┌─────────────────────────────────────┐
+    │  Admin clicks delete on Product #5  │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    Step 2: Frontend Processing
+    ┌─────────────────────────────────────┐
+    │  1. Show delete modal               │
+    │  2. User enters reason              │
+    │  3. Call deleteProduct(5, reason)   │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    Step 3: API Request
+    ┌─────────────────────────────────────┐
+    │  POST /admin/products/delete.php    │
+    │  Headers: Authorization: Bearer ... │
+    │  Body: { id: 5, reason: "..." }     │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    Step 4: Backend Validation
+    ┌─────────────────────────────────────┐
+    │  1. Verify admin token ✅           │
+    │  2. Check product exists ✅         │
+    │  3. Get supplier info ✅            │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    Step 5: Database Transaction
+    ┌─────────────────────────────────────┐
+    │  BEGIN TRANSACTION                  │
+    │  1. INSERT INTO trash               │
+    │  2. UPDATE products SET inactive    │
+    │  3. INSERT INTO notifications       │
+    │  COMMIT                             │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    Step 6: Response
+    ┌─────────────────────────────────────┐
+    │  { success: true,                   │
+    │    message: "Product deleted",      │
+    │    supplier_notified: true }        │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    Step 7: UI Update
+    ┌─────────────────────────────────────┐
+    │  1. Show success toast              │
+    │  2. Reload products from DB         │
+    │  3. Product #5 no longer shown      │
+    └─────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                         CONFIGURATION DIAGRAM                                │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+    File: frontend/.env
+    ┌─────────────────────────────────────────────────┐
+    │  VITE_API_URL=http://localhost/styleup/backend/api  │
+    │  VITE_USE_REAL_API=true                         │
+    └─────────────────────────────────────────────────┘
+                      │
+                      ↓
+    File: frontend/lib/admin-api-service.ts
+    ┌─────────────────────────────────────────────────┐
+    │  const API_BASE_URL =                           │
+    │    import.meta.env.VITE_API_URL ||              │
+    │    'http://localhost/styleup/backend/api'       │
+    └─────────────────────────────────────────────────┘
+                      │
+                      ↓
+    File: backend/api/admin/products/delete.php
+    ┌─────────────────────────────────────────────────┐
+    │  1. Verify admin token                          │
+    │  2. Get product from database                   │
+    │  3. Move to trash                               │
+    │  4. Notify supplier                             │
+    │  5. Return success                              │
+    └─────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                         ERROR HANDLING DIAGRAM                               │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+    Enhanced Error Logging:
+
+    ┌─────────────────────────────────────┐
+    │  Product ID received: 123           │
+    │  ↓                                  │
+    │  Query database for product #123    │
+    │  ↓                                  │
+    │  Product found? ──NO→ Log error     │
+    │  │                    ↓             │
+    │  │              Log available IDs   │
+    │  │                    ↓             │
+    │  │              Return detailed err │
+    │  │                                  │
+    │  YES                                │
+    │  ↓                                  │
+    │  Proceed with deletion              │
+    └─────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                         DIAGNOSTIC TOOL DIAGRAM                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+    File: backend/test-product-ids.php
+
+    ┌─────────────────────────────────────┐
+    │  Connect to Database                │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    ┌─────────────────────────────────────┐
+    │  Query: SELECT * FROM products      │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    ┌─────────────────────────────────────┐
+    │  Display Table:                     │
+    │  ┌────┬──────────┬────────┐         │
+    │  │ ID │   Name   │ Status │         │
+    │  ├────┼──────────┼────────┤         │
+    │  │ 1  │ Product1 │ ACTIVE │         │
+    │  │ 2  │ Product2 │ ACTIVE │         │
+    │  │ 5  │ Product5 │ ACTIVE │         │
+    │  └────┴──────────┴────────┘         │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    ┌─────────────────────────────────────┐
+    │  Query: SELECT * FROM trash         │
+    └─────────────────┬───────────────────┘
+                      │
+                      ↓
+    ┌─────────────────────────────────────┐
+    │  Display Trash Items                │
+    └─────────────────────────────────────┘
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                              KEY TAKEAWAYS                                   ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+    ✅ API URL must match backend location
+    ✅ Frontend and backend must communicate correctly
+    ✅ Only real database data should be shown
+    ✅ Product IDs must match database IDs
+    ✅ Error logging helps diagnose issues
+    ✅ Diagnostic tools verify system state
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                              QUICK REFERENCE                                 ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+    Frontend URL:  http://localhost:5173
+    Backend URL:   http://localhost/styleup/backend
+    API URL:       http://localhost/styleup/backend/api
+    Database:      style_up_db
+    
+    Test Tool:     TEST_PRODUCT_IDS.bat
+    Fix Script:    FIX_EVERYTHING_NOW.bat
+    Guide:         START_HERE_TRASH_FIX.txt
+
+╔══════════════════════════════════════════════════════════════════════════════╗

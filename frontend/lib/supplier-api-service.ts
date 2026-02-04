@@ -1,4 +1,6 @@
 // Supplier API Service - Real-time data from backend
+import { productSyncService } from './product-sync-service';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
 
 // Get supplier token from localStorage
@@ -77,6 +79,10 @@ export const createSupplierProduct = async (productData: any) => {
     method: 'POST',
     body: JSON.stringify(productData),
   });
+  
+  // Notify sync service
+  productSyncService.notifyProductCreated(response.data);
+  
   return response.data;
 };
 
@@ -90,6 +96,22 @@ export const updateSupplierProduct = async (productId: string, productData: any)
     method: 'PUT',
     body: JSON.stringify({ id: productId, ...productData }),
   });
+  
+  // Notify sync service
+  productSyncService.notifyProductUpdated({ id: productId, ...productData });
+  
+  return response.data;
+};
+
+export const deleteSupplierProduct = async (productId: string) => {
+  const response = await apiRequest('/supplier/products/delete.php', {
+    method: 'DELETE',
+    body: JSON.stringify({ id: productId }),
+  });
+  
+  // Notify sync service
+  productSyncService.notifyProductDeleted(productId);
+  
   return response.data;
 };
 

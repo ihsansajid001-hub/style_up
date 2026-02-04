@@ -1,5 +1,6 @@
 import { getProducts, saveProducts, getOrders, getSuppliers, syncSupplierStats, type Product, type Order, type Supplier } from '../lib/data-store';
 import { getSupplierProducts, createSupplierProduct, updateSupplierProduct } from '../lib/supplier-api-service';
+import { productSyncService } from '../lib/product-sync-service';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SafeImage } from './SafeImage';
@@ -63,9 +64,42 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     loadData();
     loadNotifications();
     
-    // Refresh data every 5 seconds to stay in sync
-    const interval = setInterval(loadData, 5000);
-    return () => clearInterval(interval);
+    // Subscribe to product sync events
+    const unsubscribeCreated = productSyncService.on('product-created', () => {
+      console.log('🔄 Product created - refreshing supplier view');
+      loadData();
+    });
+    
+    const unsubscribeUpdated = productSyncService.on('product-updated', () => {
+      console.log('🔄 Product updated - refreshing supplier view');
+      loadData();
+    });
+    
+    const unsubscribeDeleted = productSyncService.on('product-deleted', () => {
+      console.log('🔄 Product deleted - refreshing supplier view');
+      loadData();
+    });
+    
+    const unsubscribeApproved = productSyncService.on('product-approved', () => {
+      console.log('🔄 Product approved - refreshing supplier view');
+      loadData();
+      toast.success('One of your products was approved!');
+    });
+    
+    const unsubscribeRejected = productSyncService.on('product-rejected', () => {
+      console.log('🔄 Product rejected - refreshing supplier view');
+      loadData();
+      toast.error('One of your products was rejected');
+    });
+    
+    // Cleanup
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+      unsubscribeApproved();
+      unsubscribeRejected();
+    };
   }, [user]);
 
   const loadData = async () => {

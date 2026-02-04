@@ -1,4 +1,6 @@
 // Admin API Service - Connects to real backend database
+import { productSyncService } from './product-sync-service';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
 
 // Get admin token from localStorage
@@ -88,6 +90,10 @@ export const updateProduct = async (productId: string, productData: any) => {
     method: 'PUT',
     body: JSON.stringify({ id: productId, ...productData }),
   });
+  
+  // Notify sync service
+  productSyncService.notifyProductUpdated({ id: productId, ...productData });
+  
   return response.data;
 };
 
@@ -99,6 +105,10 @@ export const deleteProduct = async (productId: string, reason?: string) => {
       reason: reason || 'No reason provided'
     }),
   });
+  
+  // Notify sync service
+  productSyncService.notifyProductDeleted(productId);
+  
   return response.data;
 };
 
@@ -114,6 +124,10 @@ export const approveProduct = async (productId: number) => {
     method: 'POST',
     body: JSON.stringify({ product_id: productId }),
   });
+  
+  // Notify sync service
+  productSyncService.notifyProductApproved(productId.toString());
+  
   return response.data;
 };
 
@@ -123,6 +137,10 @@ export const rejectProduct = async (productId: number, reason?: string) => {
     method: 'POST',
     body: JSON.stringify({ product_id: productId, reason }),
   });
+  
+  // Notify sync service
+  productSyncService.notifyProductRejected(productId.toString());
+  
   return response.data;
 };
 

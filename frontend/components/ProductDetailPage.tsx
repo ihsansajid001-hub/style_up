@@ -462,10 +462,10 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                   </button>
                 </div>
                 <span 
-                  className="text-sm text-muted-foreground"
+                  className={`text-sm ${isOutOfStock ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 >
-                  {product.stock} pieces available
+                  {isOutOfStock ? 'Out of Stock' : `${product.stock} pieces available`}
                 </span>
               </div>
             </div>

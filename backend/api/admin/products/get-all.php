@@ -34,6 +34,7 @@ try {
             p.sales_count,
             p.color,
             p.size,
+            p.category_id,
             p.created_at,
             c.category_name,
             s.business_name as supplier_name,
@@ -42,7 +43,6 @@ try {
         LEFT JOIN category c ON p.category_id = c.category_id
         LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
         LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
-        WHERE p.status != 'INACTIVE'
         ORDER BY p.created_at DESC
     ";
     
@@ -62,6 +62,7 @@ try {
             'approvalStatus' => strtolower($product['approval_status']),
             'sales' => (int)$product['sales_count'],
             'category' => $product['category_name'],
+            'category_id' => $product['category_id'],
             'supplier' => $product['supplier_name'],
             'image' => $product['primary_image'],
             'color' => $product['color'],

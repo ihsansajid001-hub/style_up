@@ -66,15 +66,25 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
   // Pre-fill form when editing existing product
   useEffect(() => {
     if (existingProduct) {
+      // Handle multiple possible field names from different sources
+      const categoryId = existingProduct.category_id || 
+                        existingProduct.categoryId || 
+                        existingProduct.category?.id || 
+                        existingProduct.category?.category_id || 
+                        '';
+      
+      console.log('Editing product:', existingProduct);
+      console.log('Category ID found:', categoryId);
+      
       setFormData({
         name: existingProduct.name || '',
-        category_id: existingProduct.category_id || '',
-        price: existingProduct.price || '',
-        stock: existingProduct.stock || existingProduct.quantity || '',
+        category_id: String(categoryId),
+        price: String(existingProduct.price || ''),
+        stock: String(existingProduct.stock || existingProduct.quantity || ''),
         description: existingProduct.description || '',
         status: existingProduct.status || 'active',
         hasDiscount: existingProduct.hasDiscount || false,
-        discountPercentage: existingProduct.discountPercentage || ''
+        discountPercentage: String(existingProduct.discountPercentage || '')
       });
       setImagePreview(existingProduct.image || existingProduct.main_image || null);
       setSelectedColors(existingProduct.availableColors || []);
@@ -83,7 +93,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
       // Reset form for new product
       setFormData({
         name: '',
-        category_id: categories.length > 0 ? categories[0].id.toString() : '',
+        category_id: categories.length > 0 ? String(categories[0].id) : '',
         price: '',
         stock: '',
         description: '',
@@ -121,8 +131,26 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.name || !formData.price || !formData.stock || !formData.category_id) {
-      toast.error('Please fill in all required fields');
+    // More lenient validation for editing
+    if (!formData.name?.trim()) {
+      toast.error('Product name is required');
+      return;
+    }
+    
+    if (!formData.price || parseFloat(formData.price) <= 0) {
+      toast.error('Valid price is required');
+      return;
+    }
+    
+    if (!formData.stock || parseInt(formData.stock) < 0) {
+      toast.error('Valid stock quantity is required');
+      return;
+    }
+    
+    // Check if category_id exists and is not empty string
+    if (!formData.category_id || formData.category_id === '' || formData.category_id === '0') {
+      toast.error('Category is required');
+      console.log('Category validation failed:', formData.category_id);
       return;
     }
 
@@ -146,8 +174,8 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
       discountPercentage: formData.hasDiscount ? parseFloat(formData.discountPercentage) : null
     };
 
+    console.log('Saving product data:', productData);
     onSave(productData);
-    toast.success(existingProduct ? 'Product updated successfully!' : 'Product added successfully!');
     onClose();
   };
 

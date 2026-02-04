@@ -34,6 +34,9 @@ try {
         Response::error('Product ID is required', 400);
     }
     
+    // Log the received product ID for debugging
+    error_log("Attempting to delete product with ID: " . $productId);
+    
     $db = Database::getInstance()->getConnection();
     
     // Get product and supplier information before deletion
@@ -47,7 +50,10 @@ try {
     $product = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$product) {
-        Response::error('Product not found', 404);
+        // Log available products for debugging
+        $allProducts = $db->query("SELECT product_id, product_name FROM products LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
+        error_log("Product not found. Available products: " . json_encode($allProducts));
+        Response::error('Product not found in database. Product ID: ' . $productId, 404);
     }
     
     // Start transaction

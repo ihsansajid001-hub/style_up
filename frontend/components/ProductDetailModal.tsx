@@ -200,8 +200,8 @@ export function ProductDetailModal({ product, onClose, onNavigate }: ProductDeta
                 >
                   ${product.price}
                 </span>
-                <span className="text-sm text-muted-foreground">
-                  Stock: {product.stock}
+                <span className={`text-sm ${isOutOfStock ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}>
+                  {isOutOfStock ? 'Out of Stock' : `Stock: ${product.stock}`}
                 </span>
               </div>
 
