@@ -1,4 +1,9 @@
 <?php
+// Suppress all PHP errors from being displayed (log them instead)
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
@@ -11,7 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 try {
     // Get JSON input
-    $input = json_decode(file_get_contents('php://input'), true);
+    $rawInput = file_get_contents('php://input');
+    error_log("Registration raw input: " . $rawInput);
+    
+    $input = json_decode($rawInput, true);
+    error_log("Registration parsed input: " . print_r($input, true));
     
     // Validate input
     $validator = new Validator();
@@ -31,16 +40,20 @@ try {
     $result = $auth->register($input);
     
     if ($result['success']) {
-        // Auto-login after registration
-        $loginResult = $auth->login($input['email'], $input['password']);
+        // Get the registered user data
+        $user = $auth->getUserById($result['user_id']);
         
-        if ($loginResult['success']) {
+        if ($user) {
+            // Generate token for the user
+            $token = $auth->generateToken($result['user_id']);
+            
+            // Return user data and token
             Response::success([
-                'user' => $loginResult['user'],
-                'token' => $loginResult['token']
+                'user' => $user,
+                'token' => $token
             ], 'Registration successful');
         } else {
-            Response::success([], 'Registration successful. Please login.');
+            Response::error('Registration successful but failed to retrieve user data', 500);
         }
     } else {
         Response::error($result['message'], 400);

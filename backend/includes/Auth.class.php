@@ -49,7 +49,16 @@ class Auth {
             
             // Insert into customer or supplier table
             if ($role === 'CUSTOMER') {
-                $full_name = ($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '');
+                $first_name = trim($data['first_name'] ?? '');
+                $last_name = trim($data['last_name'] ?? '');
+                
+                // Only add space if both names exist
+                if (!empty($first_name) && !empty($last_name)) {
+                    $full_name = $first_name . ' ' . $last_name;
+                } else {
+                    $full_name = $first_name ?: $last_name;
+                }
+                
                 $phone = $data['phone'] ?? null;
                 $sql = "INSERT INTO customer (full_name, email, phone, user_id) 
                         VALUES (:full_name, :email, :phone, :user_id)";
@@ -69,39 +78,56 @@ class Auth {
                 $stmt->execute();
                 
             } else if ($role === 'SUPPLIER') {
-                $business_name = $data['business_name'] ?? ($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '');
+                $first_name = trim($data['first_name'] ?? '');
+                $last_name = trim($data['last_name'] ?? '');
+                
+                // Only add space if both names exist
+                if (!empty($first_name) && !empty($last_name)) {
+                    $business_name = $data['business_name'] ?? ($first_name . ' ' . $last_name);
+                } else {
+                    $business_name = $data['business_name'] ?? ($first_name ?: $last_name);
+                }
+                
                 $contact = $data['phone'] ?? null;
                 $sql = "INSERT INTO supplier (business_name, contact, user_id, approval_status) 
                         VALUES (:business_name, :contact, :user_id, 'PENDING')";
                 
                 $stmt = $this->db->prepare($sql);
                 $stmt->bindParam(':business_name', $business_name);
-                $stmt->bindParam(':contact', $data['phone'] ?? null);
+                $stmt->bindParam(':contact', $contact);
                 $stmt->bindParam(':user_id', $user_id);
                 $stmt->execute();
             }
             
             $this->db->commit();
             
-            // Create notification for admin
-            $notification_type = $role === 'CUSTOMER' ? 'NEW_USER_REGISTRATION' : 'NEW_SUPPLIER_SIGNUP';
-            $message = $role === 'CUSTOMER' ? 
-                "New customer registered: $email" : 
-                "New supplier signup pending approval: $business_name ($email)";
+            // Create notification for admin (non-critical, don't fail if notifications table doesn't exist)
+            try {
+                $notification_type = $role === 'CUSTOMER' ? 'NEW_USER_REGISTRATION' : 'NEW_SUPPLIER_SIGNUP';
+                $message = $role === 'CUSTOMER' ? 
+                    "New customer registered: $email" : 
+                    "New supplier signup pending approval: $business_name ($email)";
+                
+                $notifSql = "INSERT INTO notifications (notification_type, message, is_read, created_at) 
+                             VALUES (:type, :message, 0, NOW())";
+                $notifStmt = $this->db->prepare($notifSql);
+                $notifStmt->execute([
+                    'type' => $notification_type,
+                    'message' => $message
+                ]);
+            } catch (Exception $notifError) {
+                error_log("Notification creation failed (non-critical): " . $notifError->getMessage());
+            }
             
-            $notifSql = "INSERT INTO notifications (notification_type, message, is_read, created_at) 
-                         VALUES (:type, :message, 0, NOW())";
-            $notifStmt = $this->db->prepare($notifSql);
-            $notifStmt->execute([
-                'type' => $notification_type,
-                'message' => $message
-            ]);
-            
-            // Log activity
-            require_once __DIR__ . '/ActivityLogger.class.php';
-            $logger = new ActivityLogger();
-            $user_type = strtolower($role);
-            $logger->logUserActivity($user_id, 'USER_REGISTRATION', "$user_type registered: $email");
+            // Log activity (non-critical, don't fail if logging fails)
+            try {
+                require_once __DIR__ . '/ActivityLogger.class.php';
+                $logger = new ActivityLogger();
+                $user_type = strtolower($role);
+                $logger->logUserActivity($user_id, 'USER_REGISTRATION', "$user_type registered: $email");
+            } catch (Exception $logError) {
+                error_log("Activity logging failed (non-critical): " . $logError->getMessage());
+            }
             
             return ['success' => true, 'user_id' => $user_id];
             
@@ -136,10 +162,8 @@ class Auth {
                 return ['success' => false, 'message' => 'Invalid credentials'];
             }
             
-            // Check supplier approval status
-            if ($user['role'] === 'SUPPLIER' && $user['approval_status'] !== 'APPROVED') {
-                return ['success' => false, 'message' => 'Supplier account pending approval'];
-            }
+            // Note: We allow PENDING suppliers to login, they just can't add products yet
+            // The frontend will show them their pending status
             
             // Update first_login if null
             if (!$user['first_login']) {
@@ -148,11 +172,15 @@ class Auth {
                 $stmt->execute();
             }
             
-            // Log activity
-            require_once __DIR__ . '/ActivityLogger.class.php';
-            $logger = new ActivityLogger();
-            $user_type = strtolower($user['role']); // customer or supplier
-            $logger->logLogin($user['user_id'], $user_type, $user['email']);
+            // Log activity (non-critical)
+            try {
+                require_once __DIR__ . '/ActivityLogger.class.php';
+                $logger = new ActivityLogger();
+                $user_type = strtolower($user['role']); // customer or supplier
+                $logger->logLogin($user['user_id'], $user_type, $user['email']);
+            } catch (Exception $logError) {
+                error_log("Activity logging failed (non-critical): " . $logError->getMessage());
+            }
             
             // Remove password from response
             unset($user['password']);
@@ -193,10 +221,14 @@ class Auth {
             $stmt->bindParam(':admin_id', $admin['admin_id']);
             $stmt->execute();
             
-            // Log activity
-            require_once __DIR__ . '/ActivityLogger.class.php';
-            $logger = new ActivityLogger();
-            $logger->logLogin($admin['admin_id'], 'admin', $admin['email']);
+            // Log activity (non-critical)
+            try {
+                require_once __DIR__ . '/ActivityLogger.class.php';
+                $logger = new ActivityLogger();
+                $logger->logLogin($admin['admin_id'], 'admin', $admin['email']);
+            } catch (Exception $logError) {
+                error_log("Activity logging failed (non-critical): " . $logError->getMessage());
+            }
             
             unset($admin['password']);
             

@@ -58,20 +58,43 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
   useEffect(() => {
     if (activeView === 'overview') {
       loadDashboardStats();
+      
+      // Auto-refresh every 30 seconds for real-time updates
+      const interval = setInterval(() => {
+        loadDashboardStats();
+      }, 30000);
+      
+      return () => clearInterval(interval);
     }
   }, [activeView]);
 
   const loadDashboardStats = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('adminToken');
+      
+      // Get token from admin auth context
+      const adminAuth = localStorage.getItem('styleup_admin_auth');
+      let token = null;
+      
+      if (adminAuth) {
+        try {
+          const parsed = JSON.parse(adminAuth);
+          token = parsed.token;
+        } catch (e) {
+          console.error('Failed to parse admin auth:', e);
+        }
+      }
       
       if (!token) {
-        toast.error('Authentication required');
+        console.error('No admin token found');
+        toast.error('Authentication required. Please log in again.');
         return;
       }
 
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/admin/dashboard-stats.php`, {
+      const apiUrl = `${import.meta.env.VITE_API_URL}/admin/dashboard-stats.php`;
+      console.log('Fetching dashboard stats from:', apiUrl);
+
+      const response = await fetch(apiUrl, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -79,18 +102,26 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
         }
       });
 
+      console.log('Dashboard stats response status:', response.status);
       const data = await response.json();
+      console.log('Dashboard stats data:', data);
 
       if (data.success) {
         setStats(data.data.stats);
         setRecentCustomers(data.data.recentCustomers || []);
         setRecentOrders(data.data.recentOrders || []);
+        console.log('Dashboard stats loaded successfully:', {
+          customers: data.data.stats.totalCustomers,
+          suppliers: data.data.stats.totalSuppliers,
+          products: data.data.stats.totalProducts
+        });
       } else {
+        console.error('Dashboard stats API error:', data.message);
         toast.error(data.message || 'Failed to load dashboard statistics');
       }
     } catch (error) {
       console.error('Error loading dashboard stats:', error);
-      toast.error('Failed to load dashboard statistics');
+      toast.error('Failed to load dashboard statistics. Check console for details.');
     } finally {
       setLoading(false);
     }
@@ -427,39 +458,53 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
         <div className="flex-1 overflow-auto">
           <div className="p-8">
             {/* Header */}
-            <div className="mb-8">
-              <h2 
-                className="text-3xl text-foreground mb-2"
-                style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-              >
-                {activeView === 'overview' && 'Dashboard Overview'}
-                {activeView === 'users' && 'Customer Management'}
-                {activeView === 'suppliers' && 'Supplier Management'}
-                {activeView === 'products' && 'Product Management'}
-                {activeView === 'orders' && 'Order Management'}
-                {activeView === 'analytics' && 'Analytics & Reports'}
-                {activeView === 'activity-logs' && 'Activity Logs'}
-                {activeView === 'trash' && 'Trash Management'}
-                {activeView === 'notifications' && 'Notifications'}
-                {activeView === 'pending-approval' && 'Pending Approval'}
-                {activeView === 'categories' && 'Category Management'}
-              </h2>
-              <p 
-                className="text-muted-foreground"
-                style={{ fontFamily: 'Cormorant Garamond, serif' }}
-              >
-                {activeView === 'overview' && 'Monitor your e-commerce performance'}
-                {activeView === 'users' && 'Manage customer accounts'}
-                {activeView === 'suppliers' && 'Manage supplier accounts'}
-                {activeView === 'products' && 'Manage product catalog'}
-                {activeView === 'orders' && 'Track and manage orders'}
-                {activeView === 'analytics' && 'View detailed analytics and reports'}
-                {activeView === 'activity-logs' && 'View and manage activity logs'}
-                {activeView === 'trash' && 'Manage deleted items'}
-                {activeView === 'notifications' && 'Manage and view notifications'}
-                {activeView === 'pending-approval' && 'Manage pending approvals'}
-                {activeView === 'categories' && 'Manage product categories that appear in navigation'}
-              </p>
+            <div className="mb-8 flex items-center justify-between">
+              <div>
+                <h2 
+                  className="text-3xl text-foreground mb-2"
+                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                >
+                  {activeView === 'overview' && 'Dashboard Overview'}
+                  {activeView === 'users' && 'Customer Management'}
+                  {activeView === 'suppliers' && 'Supplier Management'}
+                  {activeView === 'products' && 'Product Management'}
+                  {activeView === 'orders' && 'Order Management'}
+                  {activeView === 'analytics' && 'Analytics & Reports'}
+                  {activeView === 'activity-logs' && 'Activity Logs'}
+                  {activeView === 'trash' && 'Trash Management'}
+                  {activeView === 'notifications' && 'Notifications'}
+                  {activeView === 'pending-approval' && 'Pending Approval'}
+                  {activeView === 'categories' && 'Category Management'}
+                </h2>
+                <p 
+                  className="text-muted-foreground"
+                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                >
+                  {activeView === 'overview' && 'Monitor your e-commerce performance'}
+                  {activeView === 'users' && 'Manage customer accounts'}
+                  {activeView === 'suppliers' && 'Manage supplier accounts'}
+                  {activeView === 'products' && 'Manage product catalog'}
+                  {activeView === 'orders' && 'Track and manage orders'}
+                  {activeView === 'analytics' && 'View detailed analytics and reports'}
+                  {activeView === 'activity-logs' && 'View and manage activity logs'}
+                  {activeView === 'trash' && 'Manage deleted items'}
+                  {activeView === 'notifications' && 'Manage and view notifications'}
+                  {activeView === 'pending-approval' && 'Manage pending approvals'}
+                  {activeView === 'categories' && 'Manage product categories that appear in navigation'}
+                </p>
+              </div>
+              {activeView === 'overview' && (
+                <motion.button
+                  onClick={loadDashboardStats}
+                  disabled={loading}
+                  className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Activity className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                  <span>Refresh Data</span>
+                </motion.button>
+              )}
             </div>
 
             {/* Overview Tab */}

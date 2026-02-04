@@ -305,6 +305,125 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
   const recentOrders = orders.slice(0, 5);
   const unreadNotifications = notifications.filter(n => !n.read).length;
 
+  // Check if supplier is pending approval
+  const isPending = user?.approvalStatus === 'PENDING';
+  const isRejected = user?.approvalStatus === 'REJECTED';
+
+  // If pending or rejected, show special screen
+  if (isPending) {
+    return (
+      <div className="min-h-screen bg-secondary/20 flex items-center justify-center p-6">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-2xl w-full bg-card rounded-2xl shadow-xl p-8 border border-border text-center"
+        >
+          <div className="w-20 h-20 bg-yellow-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
+            <AlertCircle className="w-10 h-10 text-yellow-500" />
+          </div>
+          <h1 
+            className="text-3xl text-foreground mb-4"
+            style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+          >
+            Account Pending Approval
+          </h1>
+          <p 
+            className="text-muted-foreground text-lg mb-6"
+            style={{ fontFamily: 'Cormorant Garamond, serif' }}
+          >
+            Thank you for registering as a supplier on Style Up! Your account is currently under review by our admin team.
+          </p>
+          <div className="bg-secondary/50 rounded-lg p-6 mb-6 text-left">
+            <h3 
+              className="text-lg font-semibold text-foreground mb-3"
+              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+            >
+              What happens next?
+            </h3>
+            <ul className="space-y-2 text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+              <li className="flex items-start space-x-2">
+                <span className="text-primary mt-1">•</span>
+                <span>Our admin team will review your supplier application within 3 days</span>
+              </li>
+              <li className="flex items-start space-x-2">
+                <span className="text-primary mt-1">•</span>
+                <span>Once approved, you'll be able to add products and start selling</span>
+              </li>
+              <li className="flex items-start space-x-2">
+                <span className="text-primary mt-1">•</span>
+                <span>You'll receive a notification when your account status changes</span>
+              </li>
+              <li className="flex items-start space-x-2">
+                <span className="text-red-500 mt-1">•</span>
+                <span className="text-red-500">If not approved within 3 days, your account will be automatically removed</span>
+              </li>
+            </ul>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              onClick={() => onNavigate('home')}
+              className="px-6 py-3 bg-secondary text-foreground rounded-lg hover:bg-secondary/80 transition-all"
+              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+            >
+              Browse Products
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-all"
+              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+            >
+              Sign Out
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  if (isRejected) {
+    return (
+      <div className="min-h-screen bg-secondary/20 flex items-center justify-center p-6">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-2xl w-full bg-card rounded-2xl shadow-xl p-8 border border-border text-center"
+        >
+          <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
+            <XCircle className="w-10 h-10 text-red-500" />
+          </div>
+          <h1 
+            className="text-3xl text-foreground mb-4"
+            style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+          >
+            Application Not Approved
+          </h1>
+          <p 
+            className="text-muted-foreground text-lg mb-6"
+            style={{ fontFamily: 'Cormorant Garamond, serif' }}
+          >
+            Unfortunately, your supplier application was not approved at this time. Please contact our support team for more information.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              onClick={() => onNavigate('contact')}
+              className="px-6 py-3 bg-secondary text-foreground rounded-lg hover:bg-secondary/80 transition-all"
+              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+            >
+              Contact Support
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-all"
+              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+            >
+              Sign Out
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-secondary/20 flex">
       {/* Sidebar */}

@@ -1,0 +1,39 @@
+========================================
+   FIX REGISTRATION 500 ERROR
+========================================
+
+PROBLEM: New users can't register (500 error)
+
+SOLUTION: Run this ONE file:
+
+   👉 FIX_REGISTRATION_NOW.bat
+
+That's it! Double-click and it fixes everything.
+
+========================================
+
+WHAT IT DOES:
+✅ Creates missing activity_logs table
+✅ Creates missing notifications table  
+✅ Verifies cart table exists
+✅ Tests registration to confirm it works
+
+AFTER RUNNING:
+- Try registering a new user
+- Should work perfectly!
+- No more 500 errors!
+
+========================================
+
+TECHNICAL DETAILS:
+- Modified Auth.class.php to handle missing tables gracefully
+- Activity logging is now non-critical (won't break registration)
+- Notifications are now non-critical (won't break registration)
+- Registration succeeds even if optional features fail
+
+========================================
+
+NEED MORE INFO?
+Read: REGISTRATION_FIX_COMPLETE.md
+
+========================================

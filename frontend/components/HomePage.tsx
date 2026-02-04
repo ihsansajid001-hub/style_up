@@ -18,6 +18,29 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
   const trendingProducts = allProducts.slice(0, 8);
   const heroRef = useRef<HTMLDivElement>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+
+  // Fetch categories with real product counts
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+        const response = await fetch(`${apiUrl}/categories/get-all.php`);
+        const data = await response.json();
+        
+        if (data.success && data.data) {
+          setCategories(data.data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch categories:', error);
+      } finally {
+        setLoadingCategories(false);
+      }
+    };
+    
+    fetchCategories();
+  }, []);
 
   // Scroll animations for text splitting
   const { scrollYProgress } = useScroll({
@@ -235,38 +258,75 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
           </motion.div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-            {[
-              {
-                name: 'Fashion',
-                image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080',
-                count: '120+ Items',
-                route: 'shop-fashion'
-              },
-              {
-                name: 'Accessories',
-                image: 'https://images.unsplash.com/photo-1725368844213-c167fe556f98?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBhY2Nlc3Nvcmllc3xlbnwxfHx8fDE3NjMzODAxMzB8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-                count: '80+ Items',
-                route: 'shop-accessories'
-              },
-              {
-                name: 'Furniture',
-                image: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxob21lJTIwZnVybml0dXJlfGVufDF8fHx8MTc2MzQ1ODU3Mnww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-                count: '95+ Items',
-                route: 'shop-furniture'
-              },
-              {
-                name: 'Decorations',
-                image: 'https://images.unsplash.com/photo-1615873968403-89e068629265?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080',
-                count: '75+ Items',
-                route: 'shop-decorations'
-              },
-              {
-                name: 'Paintings',
-                image: 'https://images.unsplash.com/photo-1614082636396-f8927eb06739?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxhcnQlMjBwYWludGluZyUyMGdhbGxlcnl8ZW58MXx8fHwxNzYzNDgwOTAyfDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-                count: '50+ Items',
-                route: 'shop-paintings'
-              },
-            ].map((category, index) => (
+            {loadingCategories ? (
+              // Loading skeleton
+              Array.from({ length: 5 }).map((_, index) => (
+                <div key={index} className="h-[400px] rounded-xl bg-muted animate-pulse" />
+              ))
+            ) : categories.length > 0 ? (
+              // Real categories from database
+              categories.slice(0, 5).map((category, index) => (
+                <motion.div
+                  key={category.id}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.1, duration: 0.6 }}
+                  whileHover={{ y: -10, scale: 1.02 }}
+                  onClick={() => onNavigate(`shop-${category.slug}`)}
+                  className="group relative h-[400px] rounded-xl overflow-hidden cursor-pointer shadow-lg"
+                >
+                  <ImageWithFallback
+                    src={category.image || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8'}
+                    alt={category.name}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+                  <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
+                    <h3 className="text-2xl font-bold mb-2" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                      {category.name}
+                    </h3>
+                    <p className="text-sm opacity-90 mb-4">{category.count_display}</p>
+                    <button className="flex items-center gap-2 text-sm font-medium hover:gap-3 transition-all">
+                      Explore <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </motion.div>
+              ))
+            ) : (
+              // Fallback if no categories
+              [
+                {
+                  name: 'Fashion',
+                  image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080',
+                  count: 'No Items',
+                  route: 'shop-fashion'
+                },
+                {
+                  name: 'Accessories',
+                  image: 'https://images.unsplash.com/photo-1725368844213-c167fe556f98?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBhY2Nlc3Nvcmllc3xlbnwxfHx8fDE3NjMzODAxMzB8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+                  count: 'No Items',
+                  route: 'shop-accessories'
+                },
+                {
+                  name: 'Furniture',
+                  image: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxob21lJTIwZnVybml0dXJlfGVufDF8fHx8MTc2MzQ1ODU3Mnww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+                  count: 'No Items',
+                  route: 'shop-furniture'
+                },
+                {
+                  name: 'Decorations',
+                  image: 'https://images.unsplash.com/photo-1615873968403-89e068629265?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080',
+                  count: 'No Items',
+                  route: 'shop-decorations'
+                },
+                {
+                  name: 'Paintings',
+                  image: 'https://images.unsplash.com/photo-1614082636396-f8927eb06739?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxhcnQlMjBwYWludGluZyUyMGdhbGxlcnl8ZW58MXx8fHwxNzYzNDgwOTAyfDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+                  count: 'No Items',
+                  route: 'shop-paintings'
+                },
+              ].map((category, index) => (
               <motion.div
                 key={index}
                 initial={{ opacity: 0, y: 30 }}
@@ -311,7 +371,8 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                 {/* Hover Overlay */}
                 <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/10 transition-colors duration-500" />
               </motion.div>
-            ))}
+            ))
+            )}
           </div>
         </div>
       </section>

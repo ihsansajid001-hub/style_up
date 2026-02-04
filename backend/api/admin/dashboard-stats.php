@@ -31,7 +31,7 @@ try {
     $totalSuppliers = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
     // Get total products (approved only)
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'approved'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM product WHERE approval_status = 'approved'");
     $stmt->execute();
     $totalProducts = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
@@ -74,7 +74,7 @@ try {
     $stmt = $db->prepare("
         SELECT 
             user_id as id,
-            name,
+            email as name,
             email,
             role as accountType,
             status,
@@ -92,7 +92,7 @@ try {
         SELECT 
             o.order_id as id,
             o.order_number,
-            u.name as customer,
+            u.email as customer,
             o.total_amount as amount,
             o.status,
             o.created_at as date
@@ -105,7 +105,7 @@ try {
     $recentOrders = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Get pending approvals count
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'pending'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM product WHERE approval_status = 'pending'");
     $stmt->execute();
     $pendingApprovals = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     

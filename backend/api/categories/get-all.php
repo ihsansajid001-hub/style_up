@@ -18,17 +18,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 try {
     $db = Database::getInstance()->getConnection();
     
-    // Get all active categories (public endpoint - no auth required)
+    // Get all active categories with product counts (public endpoint - no auth required)
     $query = "
         SELECT 
-            category_id as id,
-            category_name as name,
-            description,
-            image_url as image,
-            is_active
-        FROM category
-        WHERE is_active = 1
-        ORDER BY category_name ASC
+            c.category_id as id,
+            c.category_name as name,
+            c.description,
+            c.image_url as image,
+            c.is_active,
+            COUNT(p.product_id) as product_count
+        FROM category c
+        LEFT JOIN product p ON c.category_id = p.category_id AND p.is_deleted = 0
+        WHERE c.is_active = 1
+        GROUP BY c.category_id, c.category_name, c.description, c.image_url, c.is_active
+        ORDER BY c.category_name ASC
     ";
     
     $stmt = $db->query($query);
@@ -36,13 +39,26 @@ try {
     
     // Format the response
     $formattedCategories = array_map(function($cat) {
+        $count = (int)$cat['product_count'];
+        
+        // Format count display: show exact number if < 50, otherwise show "50+"
+        if ($count >= 50) {
+            $countDisplay = '50+ Items';
+        } else if ($count > 0) {
+            $countDisplay = $count . ' Item' . ($count !== 1 ? 's' : '');
+        } else {
+            $countDisplay = 'No Items';
+        }
+        
         return [
             'id' => (int)$cat['id'],
             'name' => $cat['name'],
             'slug' => strtolower(str_replace(' ', '-', $cat['name'])),
             'description' => $cat['description'],
             'image' => $cat['image'],
-            'is_active' => (bool)$cat['is_active']
+            'is_active' => (bool)$cat['is_active'],
+            'product_count' => $count,
+            'count_display' => $countDisplay
         ];
     }, $categories);
     
