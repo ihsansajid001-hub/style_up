@@ -59,6 +59,32 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
 
+  // Check approval status periodically
+  useEffect(() => {
+    const checkApprovalStatus = async () => {
+      if (user?.approvalStatus === 'PENDING') {
+        try {
+          const response = await fetch('http://localhost/styleup-api/api/auth/me.php', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          });
+          const data = await response.json();
+          if (data.success && data.data.approvalStatus === 'APPROVED') {
+            // Refresh the page to update user data
+            window.location.reload();
+          }
+        } catch (error) {
+          console.error('Failed to check approval status:', error);
+        }
+      }
+    };
+
+    // Check every 5 seconds if pending
+    const interval = setInterval(checkApprovalStatus, 5000);
+    return () => clearInterval(interval);
+  }, [user?.approvalStatus]);
+
   // Load products and orders
   useEffect(() => {
     loadData();
