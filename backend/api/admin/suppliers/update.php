@@ -84,15 +84,20 @@ try {
         
         if ($supplier) {
             // Create notification for supplier
-            $stmt = $db->prepare("
-                INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
-                VALUES (:user_id, 'SUPPLIER_APPROVED', 'Supplier Account Approved', :message, 0, NOW())
-            ");
-            $message = 'Congratulations! You have been accepted as an official supplier of StyleUp. You can now add products and manage orders.';
-            $stmt->execute([
-                'user_id' => $supplier['user_id'],
-                'message' => $message
-            ]);
+            try {
+                $stmt = $db->prepare("
+                    INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
+                    VALUES (:user_id, 'SUPPLIER_APPROVED', 'Supplier Account Approved', :message, 0, NOW())
+                ");
+                $message = 'Congratulations! You have been accepted as an official supplier of StyleUp. You can now add products and manage orders.';
+                $stmt->execute([
+                    'user_id' => $supplier['user_id'],
+                    'message' => $message
+                ]);
+                error_log("✅ Notification created for supplier user_id: " . $supplier['user_id']);
+            } catch (Exception $e) {
+                error_log("❌ Failed to create supplier approval notification: " . $e->getMessage());
+            }
         }
     }
     

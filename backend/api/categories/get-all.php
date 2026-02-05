@@ -28,7 +28,7 @@ try {
             c.is_active,
             COUNT(p.product_id) as product_count
         FROM category c
-        LEFT JOIN product p ON c.category_id = p.category_id AND p.is_deleted = 0
+        LEFT JOIN products p ON c.category_id = p.category_id
         WHERE c.is_active = 1
         GROUP BY c.category_id, c.category_name, c.description, c.image_url, c.is_active
         ORDER BY c.category_name ASC

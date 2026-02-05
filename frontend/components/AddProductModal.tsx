@@ -29,7 +29,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
     discountPercentage: ''
   });
 
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -86,7 +86,11 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
         hasDiscount: existingProduct.hasDiscount || false,
         discountPercentage: String(existingProduct.discountPercentage || '')
       });
-      setImagePreview(existingProduct.image || existingProduct.main_image || null);
+      // Handle multiple images or single image
+      const existingImages = existingProduct.images || 
+                            (existingProduct.image ? [existingProduct.image] : []) ||
+                            (existingProduct.main_image ? [existingProduct.main_image] : []);
+      setImagePreviews(existingImages);
       setSelectedColors(existingProduct.availableColors || []);
       setSelectedSizes(existingProduct.availableSizes || []);
     } else {
@@ -101,7 +105,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
         hasDiscount: false,
         discountPercentage: ''
       });
-      setImagePreview(null);
+      setImagePreviews([]);
       setSelectedColors([]);
       setSelectedSizes([]);
     }
@@ -118,14 +122,29 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    const files = e.target.files;
+    if (files) {
+      const fileArray = Array.from(files);
+      
+      // Check if adding these files would exceed 6 images
+      if (imagePreviews.length + fileArray.length > 6) {
+        toast.error('Maximum 6 images allowed');
+        return;
+      }
+
+      // Read all selected files
+      fileArray.forEach(file => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          setImagePreviews(prev => [...prev, reader.result as string]);
+        };
+        reader.readAsDataURL(file);
+      });
     }
+  };
+
+  const removeImage = (index: number) => {
+    setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -166,7 +185,8 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
     const productData = {
       ...formData,
       id: existingProduct?.id || Date.now().toString(),
-      image: imagePreview,
+      image: imagePreviews[0] || null, // Main image
+      images: imagePreviews, // All images
       quantity: parseInt(formData.stock),
       sales: existingProduct?.sales || 0,
       availableColors: selectedColors,
@@ -218,51 +238,66 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="p-6 space-y-6">
-              {/* Image Upload */}
-              <div className="space-y-2">
+              {/* Image Upload - Multiple Images */}
+              <div className="space-y-3">
                 <label
                   className="block text-sm text-foreground"
                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                 >
-                  Product Image
+                  Product Images (Up to 6)
                 </label>
-                <div className="flex items-center space-x-4">
-                  {imagePreview ? (
-                    <div className="relative w-32 h-32 rounded-lg overflow-hidden border-2 border-border">
+                
+                {/* Image Grid */}
+                <div className="grid grid-cols-3 gap-3">
+                  {imagePreviews.map((preview, index) => (
+                    <div key={index} className="relative w-full aspect-square rounded-lg overflow-hidden border-2 border-border group">
                       <img 
-                        src={imagePreview} 
-                        alt="Preview" 
+                        src={preview} 
+                        alt={`Preview ${index + 1}`} 
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
                         }}
                       />
+                      {index === 0 && (
+                        <div className="absolute top-1 left-1 px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded">
+                          Main
+                        </div>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setImagePreview(null)}
-                        className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+                        onClick={() => removeImage(index)}
+                        className="absolute top-1 right-1 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
-                  ) : (
-                    <label className="w-32 h-32 flex flex-col items-center justify-center border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-primary transition-colors">
+                  ))}
+                  
+                  {/* Upload Button */}
+                  {imagePreviews.length < 6 && (
+                    <label className="w-full aspect-square flex flex-col items-center justify-center border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-primary transition-colors">
                       <Upload className="w-8 h-8 text-muted-foreground mb-2" />
-                      <span className="text-xs text-muted-foreground">Upload Image</span>
+                      <span className="text-xs text-muted-foreground text-center px-2">
+                        {imagePreviews.length === 0 ? 'Upload Images' : 'Add More'}
+                      </span>
+                      <span className="text-xs text-muted-foreground mt-1">
+                        ({imagePreviews.length}/6)
+                      </span>
                       <input
                         type="file"
                         accept="image/*"
+                        multiple
                         onChange={handleImageUpload}
                         className="hidden"
                       />
                     </label>
                   )}
-                  <div className="flex-1">
-                    <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      Upload a high-quality product image. Recommended size: 800x800px
-                    </p>
-                  </div>
                 </div>
+                
+                <p className="text-xs text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                  Upload up to 6 high-quality product images. First image will be the main image. Recommended size: 800x800px
+                </p>
               </div>
 
               {/* Product Name */}

@@ -1,10 +1,14 @@
 <?php
+/**
+ * Mark Notification as Read API
+ */
+
 require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);
 }
 
@@ -25,28 +29,32 @@ try {
     }
     
     $user_id = $payload['user_id'];
-    
-    // Get input data
     $input = json_decode(file_get_contents('php://input'), true);
+    
+    if (!isset($input['notification_id'])) {
+        Response::error('Notification ID is required', 400);
+    }
     
     $db = Database::getInstance()->getConnection();
     
-    if (isset($input['notification_id'])) {
-        // Mark single notification as read
-        $sql = "UPDATE notifications SET is_read = TRUE WHERE notification_id = :notification_id AND user_id = :user_id";
-        $stmt = $db->prepare($sql);
-        $stmt->bindParam(':notification_id', $input['notification_id']);
-        $stmt->bindParam(':user_id', $user_id);
-        $stmt->execute();
-    } else {
-        // Mark all notifications as read
-        $sql = "UPDATE notifications SET is_read = TRUE WHERE user_id = :user_id";
-        $stmt = $db->prepare($sql);
-        $stmt->bindParam(':user_id', $user_id);
-        $stmt->execute();
+    // Mark notification as read (only if it belongs to this user)
+    $stmt = $db->prepare("
+        UPDATE notifications 
+        SET is_read = 1 
+        WHERE notification_id = :notification_id 
+        AND user_id = :user_id
+    ");
+    
+    $stmt->execute([
+        'notification_id' => $input['notification_id'],
+        'user_id' => $user_id
+    ]);
+    
+    if ($stmt->rowCount() === 0) {
+        Response::error('Notification not found or already read', 404);
     }
     
-    Response::success([], 'Notification(s) marked as read');
+    Response::success(null, 'Notification marked as read');
     
 } catch (Exception $e) {
     error_log("Mark notification as read error: " . $e->getMessage());

@@ -1,4 +1,7 @@
 <?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
 require_once '../../config/database.php';
 require_once '../../config/cors.php';
 require_once '../../includes/Auth.class.php';
@@ -19,6 +22,10 @@ if (!$adminId) {
 
 try {
     $db = Database::getInstance()->getConnection();
+    
+    if (!$db) {
+        throw new Exception("Database connection failed");
+    }
     
     // Get total customers (role = 'customer')
     $stmt = $db->prepare("SELECT COUNT(*) as total FROM users WHERE role = 'customer'");

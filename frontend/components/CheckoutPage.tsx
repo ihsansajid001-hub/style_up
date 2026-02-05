@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, CreditCard, Check, ChevronLeft, Lock, Wallet, Smartphone, DollarSign, Trash2, Star } from 'lucide-react';
+import { MapPin, CreditCard, Check, ChevronLeft, Lock, Wallet, Smartphone, DollarSign, Trash2, Star, Edit2 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useCart } from '../lib/cart-context';
 import { toast } from 'sonner';
@@ -16,20 +16,15 @@ import {
   formatCardNumber,
   getPaymentTypeLabel
 } from '../lib/payment-api-service';
-
-interface Address {
-  id: string;
-  userId: string;
-  fullName: string;
-  phone: string;
-  addressLine1: string;
-  addressLine2?: string;
-  city: string;
-  state: string;
-  zipCode: string;
-  country: string;
-  isDefault: boolean;
-}
+import {
+  getAllAddresses,
+  createAddress,
+  updateAddress,
+  deleteAddress as deleteAddressAPI,
+  setDefaultAddress,
+  type Address
+} from '../lib/address-api-service';
+import { AddressModal } from './AddressModal';
 
 interface SavedPaymentMethod {
   payment_method_id: number;
@@ -50,6 +45,10 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const { user } = useAuth();
   const [step, setStep] = useState(1); // 1: Address, 2: Payment, 3: Confirmation
   const [selectedAddress, setSelectedAddress] = useState<Address | null>(null);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [isLoadingAddresses, setIsLoadingAddresses] = useState(false);
+  const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [saveCard, setSaveCard] = useState(false);
   const [useSavedPaymentMethod, setUseSavedPaymentMethod] = useState(false);
@@ -57,36 +56,6 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const [savedPaymentMethods, setSavedPaymentMethods] = useState<SavedPaymentMethod[]>([]);
   const [orderNumber, setOrderNumber] = useState('');
   const [isLoadingPaymentMethods, setIsLoadingPaymentMethods] = useState(false);
-
-  // Mock addresses
-  const [addresses] = useState<Address[]>([
-    {
-      id: 'addr-1',
-      userId: user?.id || '',
-      fullName: 'John Doe',
-      phone: '+1 234 567 8900',
-      addressLine1: '123 Fashion Street',
-      addressLine2: 'Apt 4B',
-      city: 'New York',
-      state: 'NY',
-      zipCode: '10001',
-      country: 'United States',
-      isDefault: true
-    },
-    {
-      id: 'addr-2',
-      userId: user?.id || '',
-      fullName: 'John Doe',
-      phone: '+1 234 567 8900',
-      addressLine1: '456 Style Avenue',
-      addressLine2: '',
-      city: 'Los Angeles',
-      state: 'CA',
-      zipCode: '90001',
-      country: 'United States',
-      isDefault: false
-    }
-  ]);
 
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [cardDetails, setCardDetails] = useState({
@@ -100,14 +69,28 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const tax = total * 0.08;
   const finalTotal = total + shipping + tax;
 
-  // Set default address and load payment methods on mount
+  // Load addresses and payment methods on mount
   useEffect(() => {
-    const defaultAddr = addresses.find(addr => addr.isDefault);
-    if (defaultAddr) setSelectedAddress(defaultAddr);
-    
-    // Load saved payment methods
+    loadAddresses();
     loadPaymentMethods();
   }, []);
+
+  const loadAddresses = async () => {
+    try {
+      setIsLoadingAddresses(true);
+      const fetchedAddresses = await getAllAddresses();
+      setAddresses(fetchedAddresses);
+      
+      // Auto-select default address
+      const defaultAddr = fetchedAddresses.find(addr => addr.is_default);
+      if (defaultAddr) setSelectedAddress(defaultAddr);
+    } catch (error: any) {
+      console.error('Failed to load addresses:', error);
+      toast.error('Failed to load addresses');
+    } finally {
+      setIsLoadingAddresses(false);
+    }
+  };
 
   const loadPaymentMethods = async () => {
     try {
@@ -125,6 +108,38 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
       console.error('Failed to load payment methods:', error);
     } finally {
       setIsLoadingPaymentMethods(false);
+    }
+  };
+
+  const handleSaveAddress = async (addressData: Omit<Address, 'address_id' | 'user_id' | 'created_at'>) => {
+    if (editingAddress) {
+      await updateAddress(editingAddress.address_id!, addressData);
+    } else {
+      await createAddress(addressData);
+    }
+    await loadAddresses();
+    setEditingAddress(null);
+  };
+
+  const handleDeleteAddress = async (addressId: number) => {
+    if (confirm('Are you sure you want to delete this address?')) {
+      try {
+        await deleteAddressAPI(addressId);
+        toast.success('Address deleted successfully');
+        await loadAddresses();
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to delete address');
+      }
+    }
+  };
+
+  const handleSetDefaultAddress = async (addressId: number) => {
+    try {
+      await setDefaultAddress(addressId);
+      toast.success('Default address updated');
+      await loadAddresses();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update default address');
     }
   };
 
@@ -203,13 +218,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
           quantity: item.quantity,
           price: item.price
         })),
-        address: {
-          address_line: `${selectedAddress.addressLine1}${selectedAddress.addressLine2 ? ', ' + selectedAddress.addressLine2 : ''}`,
-          city: selectedAddress.city,
-          state: selectedAddress.state,
-          postal_code: selectedAddress.zipCode,
-          country: selectedAddress.country
-        },
+        address_id: selectedAddress.address_id, // Use the address ID from database
         shipping_method: 'Standard Shipping'
       };
 
@@ -288,13 +297,13 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
           tax,
           total: orderTotal,
           shippingAddress: {
-            fullName: selectedAddress.fullName,
-            phone: selectedAddress.phone,
-            addressLine1: selectedAddress.addressLine1,
-            addressLine2: selectedAddress.addressLine2,
+            fullName: user.name,
+            phone: user.phone || '',
+            addressLine1: selectedAddress.address_line,
+            addressLine2: '',
             city: selectedAddress.city,
             state: selectedAddress.state,
-            zipCode: selectedAddress.zipCode,
+            zipCode: selectedAddress.postal_code,
             country: selectedAddress.country
           },
           userId: user.id
@@ -316,11 +325,11 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
           status: 'pending',
           paymentStatus: 'paid',
           shippingAddress: {
-            name: selectedAddress.fullName,
-            address: `${selectedAddress.addressLine1}${selectedAddress.addressLine2 ? ', ' + selectedAddress.addressLine2 : ''}`,
+            name: user.name,
+            address: selectedAddress.address_line,
             city: selectedAddress.city,
-            zipCode: selectedAddress.zipCode,
-            phone: selectedAddress.phone
+            zipCode: selectedAddress.postal_code,
+            phone: user.phone || ''
           }
         });
         
@@ -350,6 +359,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   }
 
   return (
+    <>
     <div className="min-h-screen bg-secondary/20 py-8 md:py-12 px-3 sm:px-4 md:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
@@ -437,67 +447,123 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                 </div>
 
                 <div className="space-y-4">
-                  {addresses.map((address) => (
-                    <div
-                      key={address.id}
-                      onClick={() => setSelectedAddress(address)}
-                      className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                        selectedAddress?.id === address.id
-                          ? 'border-primary bg-primary/5'
-                          : 'border-border hover:border-primary/50'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-2 mb-2">
-                            <span 
-                              className="text-foreground font-medium"
-                              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                            >
-                              {address.fullName}
-                            </span>
-                            {address.isDefault && (
-                              <span className="px-2 py-1 text-xs rounded-full bg-primary/10 text-primary">
-                                Default
-                              </span>
-                            )}
-                          </div>
-                          <p 
-                            className="text-sm text-muted-foreground"
-                            style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                          >
-                            {address.addressLine1}
-                            {address.addressLine2 && `, ${address.addressLine2}`}
-                          </p>
-                          <p 
-                            className="text-sm text-muted-foreground"
-                            style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                          >
-                            {address.city}, {address.state} {address.zipCode}
-                          </p>
-                          <p 
-                            className="text-sm text-muted-foreground"
-                            style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                          >
-                            {address.phone}
-                          </p>
-                        </div>
-                        {selectedAddress?.id === address.id && (
-                          <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center">
-                            <Check className="w-4 h-4 text-primary-foreground" />
-                          </div>
-                        )}
-                      </div>
+                  {isLoadingAddresses ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      Loading addresses...
                     </div>
-                  ))}
+                  ) : addresses.length === 0 ? (
+                    <div className="text-center py-8">
+                      <p className="text-muted-foreground mb-4">No addresses saved yet</p>
+                      <button
+                        onClick={() => setIsAddressModalOpen(true)}
+                        className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                      >
+                        Add Your First Address
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {addresses.map((address) => (
+                        <div
+                          key={address.address_id}
+                          onClick={() => setSelectedAddress(address)}
+                          className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                            selectedAddress?.address_id === address.address_id
+                              ? 'border-primary bg-primary/5'
+                              : 'border-border hover:border-primary/50'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-2 mb-2">
+                                <span 
+                                  className="text-foreground font-medium"
+                                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                                >
+                                  {address.city}, {address.state}
+                                </span>
+                                {address.is_default && (
+                                  <span className="px-2 py-1 text-xs rounded-full bg-primary/10 text-primary">
+                                    Default
+                                  </span>
+                                )}
+                              </div>
+                              <p 
+                                className="text-sm text-muted-foreground"
+                                style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                              >
+                                {address.address_line}
+                              </p>
+                              <p 
+                                className="text-sm text-muted-foreground"
+                                style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                              >
+                                {address.city}, {address.state} {address.postal_code}
+                              </p>
+                              <p 
+                                className="text-sm text-muted-foreground"
+                                style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                              >
+                                {address.country}
+                              </p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              {!address.is_default && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSetDefaultAddress(address.address_id!);
+                                  }}
+                                  className="p-2 text-muted-foreground hover:text-primary transition-colors"
+                                  title="Set as default"
+                                >
+                                  <Star className="w-4 h-4" />
+                                </button>
+                              )}
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingAddress(address);
+                                  setIsAddressModalOpen(true);
+                                }}
+                                className="p-2 text-muted-foreground hover:text-primary transition-colors"
+                                title="Edit"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteAddress(address.address_id!);
+                                }}
+                                className="p-2 text-muted-foreground hover:text-red-500 transition-colors"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                              {selectedAddress?.address_id === address.address_id && (
+                                <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center">
+                                  <Check className="w-4 h-4 text-primary-foreground" />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
 
-                  <button
-                    onClick={() => onNavigate('profile')}
-                    className="w-full py-4 text-primary hover:text-primary/80 transition-colors border-2 border-dashed border-border hover:border-primary/50 rounded-lg"
-                    style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                  >
-                    + Add New Address
-                  </button>
+                      <button
+                        onClick={() => {
+                          setEditingAddress(null);
+                          setIsAddressModalOpen(true);
+                        }}
+                        className="w-full py-4 text-primary hover:text-primary/80 transition-colors border-2 border-dashed border-border hover:border-primary/50 rounded-lg"
+                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                      >
+                        + Add New Address
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 <button
@@ -1155,5 +1221,17 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
         </div>
       </div>
     </div>
+
+      {/* Address Modal */}
+      <AddressModal
+        isOpen={isAddressModalOpen}
+        onClose={() => {
+          setIsAddressModalOpen(false);
+          setEditingAddress(null);
+        }}
+        onSave={handleSaveAddress}
+        editAddress={editingAddress}
+      />
+    </>
   );
 }

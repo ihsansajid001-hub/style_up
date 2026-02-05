@@ -251,13 +251,16 @@ try {
             
             if ($supplier) {
                 // Create notification for supplier
-                $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
-                             VALUES (:user_id, 'NEW_ORDER', 'New Order Received', :message, 0, NOW())";
+                $notifSql = "INSERT INTO notifications (user_id, type, title, message, order_id, is_read, created_at) 
+                             VALUES (:user_id, 'ORDER_PLACED', 'New Order Received', :message, :order_id, 0, NOW())";
                 $notifStmt = $db->prepare($notifSql);
                 $message = "New order #{$order_number} has been placed with your products!";
                 $notifStmt->bindParam(':user_id', $supplier['user_id']);
                 $notifStmt->bindParam(':message', $message);
+                $notifStmt->bindParam(':order_id', $order_id);
                 $notifStmt->execute();
+                
+                error_log("✅ Order notification created for supplier user_id: " . $supplier['user_id']);
                 
                 // Mark this supplier as notified
                 $notified_suppliers[] = $product['supplier_id'];
@@ -266,12 +269,13 @@ try {
     }
     
     // Create notification for customer
-    $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
-                 VALUES (:user_id, 'ORDER_PLACED', 'Order Placed Successfully', :message, 0, NOW())";
+    $notifSql = "INSERT INTO notifications (user_id, type, title, message, order_id, is_read, created_at) 
+                 VALUES (:user_id, 'ORDER_PLACED', 'Order Placed Successfully', :message, :order_id, 0, NOW())";
     $notifStmt = $db->prepare($notifSql);
     $message = "Your order #{$order_number} has been placed successfully!";
     $notifStmt->bindParam(':user_id', $user_id);
     $notifStmt->bindParam(':message', $message);
+    $notifStmt->bindParam(':order_id', $order_id);
     $notifStmt->execute();
     
     $db->commit();

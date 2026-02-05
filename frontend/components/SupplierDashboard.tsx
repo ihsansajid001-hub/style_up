@@ -149,56 +149,54 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     }
   };
 
-  const loadNotifications = () => {
-    const stored = localStorage.getItem(`supplier_notifications_${user?.id}`);
-    if (stored) {
-      setNotifications(JSON.parse(stored));
-    } else {
-      // Demo notifications
-      const demoNotifications: Notification[] = [
-        {
-          id: '1',
-          type: 'order',
-          title: 'New Order Received',
-          message: 'Order #ORD-1001 has been placed',
-          timestamp: new Date().toISOString(),
-          read: false,
-          data: { orderId: 'ORD-1001' }
-        },
-        {
-          id: '2',
-          type: 'product',
-          title: 'Low Stock Alert',
-          message: 'Product "Vintage Frame" is running low on stock',
-          timestamp: new Date(Date.now() - 3600000).toISOString(),
-          read: false,
-          data: { productName: 'Vintage Frame' }
-        },
-        {
-          id: '3',
-          type: 'alert',
-          title: 'Product Update Required',
-          message: 'Update your product descriptions for better visibility',
-          timestamp: new Date(Date.now() - 7200000).toISOString(),
-          read: true
+  const loadNotifications = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const response = await fetch('http://localhost/styleup-api/api/notifications/get-supplier-notifications.php', {
+        headers: {
+          'Authorization': `Bearer ${token}`
         }
-      ];
-      setNotifications(demoNotifications);
-      localStorage.setItem(`supplier_notifications_${user?.id}`, JSON.stringify(demoNotifications));
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setNotifications(data.data.notifications);
+      } else {
+        console.error('Failed to load notifications:', data.message);
+        setNotifications([]);
+      }
+    } catch (error) {
+      console.error('Failed to load notifications:', error);
+      setNotifications([]);
     }
   };
 
-  const saveNotifications = (notifs: Notification[]) => {
-    localStorage.setItem(`supplier_notifications_${user?.id}`, JSON.stringify(notifs));
-    setNotifications(notifs);
-  };
+  const handleNotificationClick = async (notification: Notification) => {
+    try {
+      // Mark as read in database
+      const token = localStorage.getItem('token');
+      if (!token) return;
 
-  const handleNotificationClick = (notification: Notification) => {
-    // Mark as read
-    const updated = notifications.map(n => 
-      n.id === notification.id ? { ...n, read: true } : n
-    );
-    saveNotifications(updated);
+      await fetch('http://localhost/styleup-api/api/notifications/mark-as-read.php', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ notification_id: notification.id })
+      });
+
+      // Update local state
+      const updated = notifications.map(n => 
+        n.id === notification.id ? { ...n, read: true } : n
+      );
+      setNotifications(updated);
+    } catch (error) {
+      console.error('Failed to mark notification as read:', error);
+    }
+    
     setSelectedNotification(notification);
     setShowNotifications(false);
 

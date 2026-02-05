@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Mail, Phone, MapPin, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, Bell } from 'lucide-react';
+import { User, Mail, Phone, MapPin, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, Bell, CreditCard, MapPinned } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useWishlist } from '../lib/wishlist-context';
 import { toast } from 'sonner';
+import { SavedPaymentMethodsPage } from './SavedPaymentMethodsPage';
+import { SavedAddressesPage } from './SavedAddressesPage';
 
 interface UserProfilePageProps {
   onNavigate: (page: string) => void;
@@ -12,7 +14,7 @@ interface UserProfilePageProps {
 export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
   const { user, updateProfile, signOut, isAuthenticated } = useAuth();
   const { items: wishlistItems } = useWishlist();
-  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'orders' | 'wishlist'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'orders' | 'wishlist' | 'payment-methods' | 'addresses'>('overview');
   const [isEditing, setIsEditing] = useState(false);
   
   const [profileData, setProfileData] = useState({
@@ -131,6 +133,32 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
             <Heart className="w-5 h-5" />
             <span>My Wishlist</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('payment-methods')}
+            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-all ${
+              activeTab === 'payment-methods' 
+                ? 'bg-primary text-primary-foreground' 
+                : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+            }`}
+            style={{ fontFamily: 'Cormorant Garamond, serif' }}
+          >
+            <CreditCard className="w-5 h-5" />
+            <span>Saved Payment</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('addresses')}
+            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-all ${
+              activeTab === 'addresses' 
+                ? 'bg-primary text-primary-foreground' 
+                : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+            }`}
+            style={{ fontFamily: 'Cormorant Garamond, serif' }}
+          >
+            <MapPinned className="w-5 h-5" />
+            <span>Saved Addresses</span>
+          </button>
         </nav>
 
         {/* Footer Actions */}
@@ -149,27 +177,25 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
       {/* Main Content */}
       <div className="flex-1 overflow-auto">
         <div className="p-8">
-          {/* Header */}
-          <div className="mb-8">
-            <h2 
-              className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-            >
-              {activeTab === 'overview' && 'Dashboard Overview'}
-              {activeTab === 'profile' && 'My Profile'}
-              {activeTab === 'orders' && 'My Orders'}
-              {activeTab === 'wishlist' && 'My Wishlist'}
-            </h2>
-            <p 
-              className="text-muted-foreground"
-              style={{ fontFamily: 'Cormorant Garamond, serif' }}
-            >
-              {activeTab === 'overview' && 'Welcome back! Here\'s your account overview'}
-              {activeTab === 'profile' && 'Manage your personal information'}
-              {activeTab === 'orders' && 'Track and manage your orders'}
-              {activeTab === 'wishlist' && 'Your saved items'}
-            </p>
-          </div>
+          {/* Header - Only show for overview and profile tabs */}
+          {(activeTab === 'overview' || activeTab === 'profile') && (
+            <div className="mb-8">
+              <h2 
+                className="text-3xl text-foreground mb-2"
+                style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+              >
+                {activeTab === 'overview' && 'Dashboard Overview'}
+                {activeTab === 'profile' && 'My Profile'}
+              </h2>
+              <p 
+                className="text-muted-foreground"
+                style={{ fontFamily: 'Cormorant Garamond, serif' }}
+              >
+                {activeTab === 'overview' && 'Welcome back! Here\'s your account overview'}
+                {activeTab === 'profile' && 'Manage your personal information'}
+              </p>
+            </div>
+          )}
 
           {/* Overview Tab */}
           {activeTab === 'overview' && (
@@ -454,6 +480,16 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* Payment Methods Tab */}
+          {activeTab === 'payment-methods' && (
+            <SavedPaymentMethodsPage />
+          )}
+
+          {/* Addresses Tab */}
+          {activeTab === 'addresses' && (
+            <SavedAddressesPage />
           )}
         </div>
       </div>

@@ -58,14 +58,17 @@ try {
     
     // Create notification for supplier
     $stmt = $db->prepare("
-        INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
-        VALUES (:user_id, 'PRODUCT_APPROVED', 'Product Approved', :message, 0, NOW())
+        INSERT INTO notifications (user_id, type, title, message, product_id, is_read, created_at)
+        VALUES (:user_id, 'PRODUCT_APPROVED', 'Product Approved', :message, :product_id, 0, NOW())
     ");
     $message = 'Your product "' . $product['product_name'] . '" has been approved and is now live!';
     $stmt->execute([
         'user_id' => $product['supplier_user_id'],
-        'message' => $message
+        'message' => $message,
+        'product_id' => $input['product_id']
     ]);
+    
+    error_log("✅ Product approval notification created for supplier user_id: " . $product['supplier_user_id']);
     
     Response::success([
         'product_id' => $input['product_id'],
