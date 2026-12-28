@@ -45,13 +45,14 @@ try {
     $db->beginTransaction();
     
     $stmt = $db->prepare("
-        UPDATE orders SET tracking_number = :tracking_number, carrier = :carrier
-        WHERE order_id = :order_id
+        UPDATE order_item SET tracking_number = :tracking_number, carrier = :carrier
+        WHERE order_id = :order_id AND product_id IN (SELECT product_id FROM products WHERE supplier_id = :supplier_id)
     ");
     $stmt->execute([
         'tracking_number' => $data['trackingNumber'],
         'carrier' => $data['carrier'] ?? null,
-        'order_id' => $data['orderId']
+        'order_id' => $data['orderId'],
+        'supplier_id' => $supplierId
     ]);
     
     $stmt = $db->prepare("

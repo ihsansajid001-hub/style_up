@@ -51,7 +51,12 @@ try {
                 o.order_id,
                 o.order_number,
                 o.order_date,
+                o.subtotal,
+                o.discount_amount,
+                o.shipping_amount,
+                o.tax_amount,
                 o.total_amount,
+                o.currency,
                 o.status,
                 o.shipping_method,
                 o.created_at,
@@ -102,7 +107,10 @@ try {
                         oi.quantity,
                         oi.price,
                         oi.product_id,
-                        p.product_name,
+                        COALESCE(oi.product_name, p.product_name) as product_name,
+                        oi.status,
+                        oi.tracking_number,
+                        oi.carrier,
                         p.description,
                         pi.image_url
                      FROM order_item oi
@@ -115,12 +123,19 @@ try {
         $itemsStmt->execute();
         
         $order['items'] = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Every supplier adds their own tracking number, so one order can have several
+        $numbers = array_unique(array_filter(array_column($order['items'], 'tracking_number')));
+        if ($numbers) {
+            $order['tracking_number'] = implode(', ', $numbers);
+            $order['carrier'] = implode(', ', array_unique(array_filter(array_column($order['items'], 'carrier'))));
+        }
     }
     
     Response::success($orders, 'Orders retrieved successfully');
     
 } catch (Exception $e) {
     error_log("Get customer orders error: " . $e->getMessage());
-    Response::error('Failed to retrieve orders: ' . $e->getMessage(), 500);
+    Response::serverError('Failed to retrieve orders');
 }
 ?>

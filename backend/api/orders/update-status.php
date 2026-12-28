@@ -10,160 +10,83 @@ if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
 }
 
 try {
-    // Get and verify token
-    $headers = getallheaders();
-    $token = isset($headers['Authorization']) ? str_replace('Bearer ', '', $headers['Authorization']) : null;
-    
-    if (!$token) {
-        Response::error('Authorization token required', 401);
-    }
-    
     $auth = new Auth();
-    $payload = $auth->verifyToken($token);
+    $userData = $auth->verifyToken(Auth::getAuthorizationHeader());
     
-    if (!$payload) {
-        Response::error('Invalid or expired token', 401);
+    if (!$userData) {
+        Response::unauthorized('Invalid or expired token');
     }
     
-    $user_id = $payload['user_id'];
+    // Admins change the whole order, suppliers only their own items
+    $isAdmin = $userData['role'] === 'ADMIN';
+    if (!$isAdmin && ($userData['role'] !== 'SUPPLIER' || !$userData['supplier_id'])) {
+        Response::forbidden('You do not have permission to update orders');
+    }
     
-    // Get input data
     $input = json_decode(file_get_contents('php://input'), true);
+    $orderId = $input['order_id'] ?? $input['orderId'] ?? null;
+    $status = strtoupper((string)($input['status'] ?? ''));
+    $comment = trim((string)($input['comment'] ?? $input['reason'] ?? ''));
     
-    // The supplier API sends camelCase
-    $input['order_id'] = $input['order_id'] ?? $input['orderId'] ?? null;
-    $input['status'] = strtoupper($input['status'] ?? '');
-    
-    if (empty($input['order_id'])) {
+    if (empty($orderId)) {
         Response::error('Order ID is required', 400);
-    }
-    
-    if (empty($input['status'])) {
-        Response::error('Status is required', 400);
-    }
-    
-    $allowed_statuses = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
-    if (!in_array($input['status'], $allowed_statuses)) {
-        Response::error('Invalid status', 400);
     }
     
     $db = Database::getInstance()->getConnection();
     
-    // Admins may update any order, suppliers only orders with their products
-    if ($payload['role'] !== 'ADMIN') {
-        // Verify supplier owns products in this order
-        $stmt = $db->prepare("SELECT supplier_id FROM supplier WHERE user_id = :user_id");
-        $stmt->bindParam(':user_id', $user_id);
-        $stmt->execute();
-        $supplier = $stmt->fetch(PDO::FETCH_ASSOC);
-    
-        if (!$supplier) {
-            Response::error('Supplier not found', 404);
-        }
-    
-        $supplier_id = $supplier['supplier_id'];
-    
-        // Check if supplier has products in this order
-        $checkSql = "SELECT COUNT(*) as count FROM order_item oi
-                     INNER JOIN products p ON oi.product_id = p.product_id
-                     WHERE oi.order_id = :order_id AND p.supplier_id = :supplier_id";
-        $checkStmt = $db->prepare($checkSql);
-        $checkStmt->bindParam(':order_id', $input['order_id']);
-        $checkStmt->bindParam(':supplier_id', $supplier_id);
-        $checkStmt->execute();
-        $result = $checkStmt->fetch(PDO::FETCH_ASSOC);
-    
-        if ($result['count'] == 0) {
-            Response::error('You do not have permission to update this order', 403);
+    if (!$isAdmin) {
+        $stmt = $db->prepare("SELECT COUNT(*) FROM order_item oi
+                              INNER JOIN products p ON oi.product_id = p.product_id
+                              WHERE oi.order_id = :order_id AND p.supplier_id = :supplier_id");
+        $stmt->execute(['order_id' => $orderId, 'supplier_id' => $userData['supplier_id']]);
+        
+        if (!$stmt->fetchColumn()) {
+            Response::forbidden('You do not have permission to update this order');
         }
     }
     
-    // Start transaction
     $db->beginTransaction();
     
-    OrderStatus::change($db, $input['order_id'], $input['status']);
+    $orderStatus = OrderStatus::change($db, $orderId, $status, $isAdmin ? null : $userData['supplier_id']);
+    $wholeOrder = $orderStatus === $status;
     
-    // Prepare comment/reason based on status
-    $comment = $input['comment'] ?? $input['reason'] ?? null;
-    
-    // Update order status with comment
-    if ($input['status'] === 'CANCELLED' && $comment) {
-        $sql = "UPDATE orders SET status = :status, cancellation_reason = :comment WHERE order_id = :order_id";
-        $stmt = $db->prepare($sql);
-        $stmt->bindParam(':status', $input['status']);
-        $stmt->bindParam(':comment', $comment);
-        $stmt->bindParam(':order_id', $input['order_id']);
-    } elseif ($input['status'] === 'REFUNDED' && $comment) {
-        $sql = "UPDATE orders SET status = :status, refund_reason = :comment WHERE order_id = :order_id";
-        $stmt = $db->prepare($sql);
-        $stmt->bindParam(':status', $input['status']);
-        $stmt->bindParam(':comment', $comment);
-        $stmt->bindParam(':order_id', $input['order_id']);
-    } else {
-        $sql = "UPDATE orders SET status = :status";
-        if ($comment) {
-            $sql .= ", supplier_notes = :comment";
-        }
-        $sql .= " WHERE order_id = :order_id";
-        $stmt = $db->prepare($sql);
-        $stmt->bindParam(':status', $input['status']);
-        if ($comment) {
-            $stmt->bindParam(':comment', $comment);
-        }
-        $stmt->bindParam(':order_id', $input['order_id']);
+    if ($comment !== '') {
+        // A reason belongs to the order only when all of it was cancelled or refunded
+        $columns = ['CANCELLED' => 'cancellation_reason', 'REFUNDED' => 'refund_reason'];
+        $column = $wholeOrder && isset($columns[$status]) ? $columns[$status] : 'supplier_notes';
+        $stmt = $db->prepare("UPDATE orders SET $column = :comment WHERE order_id = :order_id");
+        $stmt->execute(['comment' => $comment, 'order_id' => $orderId]);
     }
-    $stmt->execute();
     
-    // Get order details for notification
-    $orderSql = "SELECT o.order_number, o.customer_id, c.user_id as customer_user_id 
-                 FROM orders o
-                 INNER JOIN customer c ON o.customer_id = c.customer_id
-                 WHERE o.order_id = :order_id";
-    $orderStmt = $db->prepare($orderSql);
-    $orderStmt->bindParam(':order_id', $input['order_id']);
-    $orderStmt->execute();
-    $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
+    $stmt = $db->prepare("SELECT o.order_number, c.user_id FROM orders o
+                          INNER JOIN customer c ON o.customer_id = c.customer_id
+                          WHERE o.order_id = :order_id");
+    $stmt->execute(['order_id' => $orderId]);
+    $order = $stmt->fetch(PDO::FETCH_ASSOC);
     
-    // Create notification for customer
-    $notifSql = "INSERT INTO notifications (user_id, notification_type, title, message, is_read, created_at) 
-                 VALUES (:user_id, :type, :title, :message, 0, NOW())";
-    $notifStmt = $db->prepare($notifSql);
-    
-    $status_messages = [
-        'PROCESSING' => 'Your order #' . $order['order_number'] . ' is now being processed',
-        'SHIPPED' => 'Your order #' . $order['order_number'] . ' has been shipped',
-        'DELIVERED' => 'Your order #' . $order['order_number'] . ' has been delivered',
-        'CANCELLED' => 'Your order #' . $order['order_number'] . ' has been cancelled',
-        'REFUNDED' => 'Your order #' . $order['order_number'] . ' has been refunded'
+    $texts = [
+        'PENDING' => 'is waiting to be processed',
+        'PROCESSING' => 'is now being processed',
+        'SHIPPED' => 'has been shipped',
+        'DELIVERED' => 'has been delivered',
+        'CANCELLED' => 'has been cancelled',
+        'REFUNDED' => 'has been refunded'
     ];
-    
-    $message = $status_messages[$input['status']] ?? 'Your order status has been updated';
-    
-    // Add comment/reason to message if provided
-    if ($comment) {
-        if ($input['status'] === 'CANCELLED') {
-            $message .= '. Reason: ' . $comment;
-        } elseif ($input['status'] === 'REFUNDED') {
-            $message .= '. Reason: ' . $comment;
-        } else {
-            $message .= '. Note: ' . $comment;
-        }
+    $message = ($wholeOrder ? 'Your order #' : 'Part of your order #') . $order['order_number'] . ' ' . $texts[$status];
+    if ($comment !== '') {
+        $message .= (in_array($status, OrderStatus::CLOSED, true) ? '. Reason: ' : '. Note: ') . $comment;
     }
     
-    $title = 'Order Status Update';
-    $type = 'ORDER_STATUS_UPDATE';
-    
-    $notifStmt->bindParam(':user_id', $order['customer_user_id']);
-    $notifStmt->bindParam(':type', $type);
-    $notifStmt->bindParam(':title', $title);
-    $notifStmt->bindParam(':message', $message);
-    $notifStmt->execute();
+    $stmt = $db->prepare("INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at)
+                          VALUES (:user_id, 'ORDER_STATUS_UPDATE', 'Order Status Update', :message, :order_id, 0, NOW())");
+    $stmt->execute(['user_id' => $order['user_id'], 'message' => $message, 'order_id' => $orderId]);
     
     $db->commit();
     
     Response::success([
-        'order_id' => $input['order_id'],
-        'status' => $input['status']
+        'order_id' => $orderId,
+        'status' => $status,
+        'order_status' => $orderStatus
     ], 'Order status updated successfully');
     
 } catch (InvalidArgumentException $e) {
@@ -176,6 +99,5 @@ try {
         $db->rollBack();
     }
     error_log("Update order status error: " . $e->getMessage());
-    Response::error('Failed to update order status: ' . $e->getMessage(), 500);
+    Response::serverError('Failed to update order status');
 }
-?>

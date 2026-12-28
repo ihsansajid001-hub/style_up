@@ -30,10 +30,9 @@ try {
     // Only this supplier's items count, because an order can mix suppliers
     $stmt = $db->prepare("
         SELECT
-            COUNT(DISTINCT CASE WHEN o.status IN ('PENDING', 'PROCESSING', 'SHIPPED') THEN o.order_id END) as active_orders,
-            COALESCE(SUM(CASE WHEN o.status NOT IN ('CANCELLED', 'REFUNDED') THEN oi.price * oi.quantity ELSE 0 END), 0) as total_revenue
+            COUNT(DISTINCT CASE WHEN oi.status IN ('PENDING', 'PROCESSING', 'SHIPPED') THEN oi.order_id END) as active_orders,
+            COALESCE(SUM(CASE WHEN oi.status NOT IN ('CANCELLED', 'REFUNDED') THEN oi.price * oi.quantity ELSE 0 END), 0) as total_revenue
         FROM order_item oi
-        INNER JOIN orders o ON oi.order_id = o.order_id
         INNER JOIN products p ON oi.product_id = p.product_id
         WHERE p.supplier_id = :supplier_id
     ");

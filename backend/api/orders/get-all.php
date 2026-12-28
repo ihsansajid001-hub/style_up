@@ -38,7 +38,8 @@ try {
     
     // Add the products of each order
     $items = [];
-    $stmt = $db->query("SELECT oi.order_id, oi.product_id, oi.quantity, oi.price, p.product_name,
+    $stmt = $db->query("SELECT oi.order_id, oi.product_id, oi.quantity, oi.price, oi.status, oi.tracking_number,
+                               COALESCE(oi.product_name, p.product_name) AS product_name,
                                (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = oi.product_id
                                 ORDER BY pi.is_primary DESC, pi.image_id LIMIT 1) AS image_url
                         FROM order_item oi
@@ -54,6 +55,7 @@ try {
     Response::success(['orders' => $orders], 'Orders retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve orders: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve orders: " . $e->getMessage());
+    Response::serverError('Failed to retrieve orders');
 }
 ?>
