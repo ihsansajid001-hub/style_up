@@ -11,6 +11,7 @@ frontend/node_modules/
 .env.production.local
 frontend/.env
 backend/.env
+backend/config/.jwt_secret*
 
 # Build Output
 dist/
@@ -46,6 +47,7 @@ lerna-debug.log*
 # Uploads & User Content
 backend/uploads/*
 !backend/uploads/.gitkeep
+!backend/uploads/.htaccess
 uploads/
 
 # Database Files

@@ -17,10 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 try {
     // Get JSON input
     $rawInput = file_get_contents('php://input');
-    error_log("Registration raw input: " . $rawInput);
     
     $input = json_decode($rawInput, true);
-    error_log("Registration parsed input: " . print_r($input, true));
     
     // Validate input
     $validator = new Validator();

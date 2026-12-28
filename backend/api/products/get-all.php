@@ -7,14 +7,15 @@ try {
     $database = Database::getInstance();
     $db = $database->getConnection();
     
-    // Get query parameters
+    // Get query parameters. This list is public, so it only ever shows live
+    // products; admins and suppliers have their own endpoints.
     $category_id = isset($_GET['category_id']) ? intval($_GET['category_id']) : null;
     $supplier_id = isset($_GET['supplier_id']) ? intval($_GET['supplier_id']) : null;
-    $status = isset($_GET['status']) ? $_GET['status'] : 'ACTIVE';
-    $approval_status = isset($_GET['approval_status']) ? $_GET['approval_status'] : 'APPROVED';
+    $status = 'ACTIVE';
+    $approval_status = 'APPROVED';
     $search = isset($_GET['search']) ? $_GET['search'] : '';
-    $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 50;
-    $offset = isset($_GET['offset']) ? intval($_GET['offset']) : 0;
+    $limit = isset($_GET['limit']) ? max(1, min(100, intval($_GET['limit']))) : 50;
+    $offset = isset($_GET['offset']) ? max(0, intval($_GET['offset'])) : 0;
     
     // Build query
     $sql = "SELECT 

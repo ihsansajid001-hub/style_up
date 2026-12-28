@@ -17,6 +17,11 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     
+    # The setup, test and repair scripts in this folder have no login and can reset
+    # passwords or delete tables, so they only run from this computer
+    RewriteCond %{REMOTE_ADDR} !^(127\.|::1$)
+    RewriteRule ^(?!index\.php$)[^/]+\.(php|html)$ - [F,L]
+    
     # Handle preflight OPTIONS requests immediately
     RewriteCond %{REQUEST_METHOD} OPTIONS
     RewriteRule ^(.*)$ $1 [R=200,L]
@@ -38,8 +43,8 @@ Options -Indexes +FollowSymLinks
     Require all denied
 </FilesMatch>
 
-# Prevent access to config files
-<FilesMatch "(database\.php|constants\.php|\.env)$">
+# Prevent access to config files and database scripts
+<FilesMatch "(database\.php|constants\.php|\.env|\.sql)$">
     Require all denied
 </FilesMatch>
 

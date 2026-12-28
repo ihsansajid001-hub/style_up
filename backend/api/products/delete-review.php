@@ -28,12 +28,7 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    // Get customer_id if customer
     if ($userData['role'] === 'CUSTOMER') {
-        $stmt = $db->prepare("SELECT customer_id FROM customer WHERE user_id = :user_id");
-        $stmt->execute(['user_id' => $userData['user_id']]);
-        $customer = $stmt->fetch(PDO::FETCH_ASSOC);
-        
         // Verify review belongs to customer
         $stmt = $db->prepare("
             SELECT review_id FROM product_review 
@@ -41,12 +36,14 @@ try {
         ");
         $stmt->execute([
             'review_id' => $data['review_id'],
-            'customer_id' => $customer['customer_id']
+            'customer_id' => $userData['customer_id']
         ]);
         
         if (!$stmt->fetch()) {
             Response::error('Review not found or access denied', 404);
         }
+    } elseif ($userData['role'] !== 'ADMIN') {
+        Response::error('Access denied', 403);
     }
     
     // Delete review (admin can delete any, customer only their own)

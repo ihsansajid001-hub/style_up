@@ -43,6 +43,10 @@ try {
     }
     
     // Check permission (supplier owns product or admin)
+    if (!in_array($userData['role'], ['SUPPLIER', 'ADMIN'], true)) {
+        Response::error('Access denied', 403);
+    }
+    
     if ($userData['role'] === 'SUPPLIER') {
         $stmt = $db->prepare("SELECT user_id FROM supplier WHERE supplier_id = :supplier_id");
         $stmt->execute(['supplier_id' => $image['supplier_id']]);

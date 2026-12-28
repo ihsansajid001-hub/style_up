@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
+require_once __DIR__ . '/../../../includes/ImageUpload.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);
@@ -48,37 +49,7 @@ try {
         $supplierId = $supplier['supplier_id'] ?? null;
     }
     
-    // Handle image upload if base64 data is provided
-    $imageUrl = null;
-    if (!empty($data['image'])) {
-        // Check if it's a base64 image
-        if (strpos($data['image'], 'data:image') === 0) {
-            // Extract base64 data
-            preg_match('/^data:image\/(\w+);base64,(.+)$/', $data['image'], $matches);
-            if (count($matches) === 3) {
-                $imageType = $matches[1];
-                $imageData = base64_decode($matches[2]);
-                
-                // Generate unique filename
-                $filename = 'product_' . time() . '_' . uniqid() . '.' . $imageType;
-                $uploadDir = __DIR__ . '/../../../uploads/';
-                $filePath = $uploadDir . $filename;
-                
-                // Create uploads directory if it doesn't exist
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
-                }
-                
-                // Save file
-                if (file_put_contents($filePath, $imageData)) {
-                    $imageUrl = 'http://localhost/styleup-api/uploads/' . $filename;
-                }
-            }
-        } else {
-            // It's already a URL
-            $imageUrl = $data['image'];
-        }
-    }
+    $imageUrl = !empty($data['image']) ? ImageUpload::toUrl($data['image']) : null;
     
     // Insert product
     $query = "
@@ -123,6 +94,11 @@ try {
     
     Response::success(['id' => $productId, 'imageUrl' => $imageUrl], 'Product created successfully');
     
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
     Response::error('Failed to create product: ' . $e->getMessage(), 500);
 }

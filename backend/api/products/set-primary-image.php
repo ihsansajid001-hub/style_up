@@ -29,12 +29,23 @@ try {
     $db = Database::getInstance()->getConnection();
     
     // Get image details
-    $stmt = $db->prepare("SELECT product_id FROM product_images WHERE image_id = :image_id");
+    $stmt = $db->prepare("
+        SELECT pi.product_id, p.supplier_id
+        FROM product_images pi
+        INNER JOIN products p ON pi.product_id = p.product_id
+        WHERE pi.image_id = :image_id
+    ");
     $stmt->execute(['image_id' => $data['image_id']]);
     $image = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$image) {
         Response::error('Image not found', 404);
+    }
+    
+    // Only an admin or the supplier who owns the product may change it
+    $ownsProduct = $userData['role'] === 'SUPPLIER' && $userData['supplier_id'] == $image['supplier_id'];
+    if ($userData['role'] !== 'ADMIN' && !$ownsProduct) {
+        Response::error('Access denied', 403);
     }
     
     $db->beginTransaction();
@@ -52,7 +63,7 @@ try {
     Response::success([], 'Primary image updated successfully');
     
 } catch (Exception $e) {
-    if ($db->inTransaction()) {
+    if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
     error_log("Set primary image error: " . $e->getMessage());

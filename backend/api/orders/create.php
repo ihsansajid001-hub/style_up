@@ -56,6 +56,10 @@ try {
         Response::error('Invalid or expired token', 401);
     }
     
+    if ($payload['role'] !== 'CUSTOMER') {
+        Response::error('Only customers can place orders', 403);
+    }
+    
     $user_id = $payload['user_id'];
     
     // Get input data
@@ -68,6 +72,20 @@ try {
     if (empty($input['items']) || !is_array($input['items'])) {
         Response::error('Order items are required', 400);
     }
+    
+    // Combine repeated products (e.g. two sizes) and check quantities
+    $quantities = [];
+    foreach ($input['items'] as $item) {
+        $product_id = filter_var($item['product_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $quantity = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+        
+        if (!$product_id || !$quantity) {
+            Response::error('Each item needs a valid product and quantity', 400);
+        }
+        
+        $quantities[$product_id] = ($quantities[$product_id] ?? 0) + $quantity;
+    }
+    ksort($quantities); // Same locking order for every request, avoids deadlocks
     
     $db = Database::getInstance()->getConnection();
     
@@ -183,14 +201,36 @@ try {
         }
     }
     
-    // Calculate total
+    // Prices come from the database: the ones sent by the browser can be edited
+    $products = [];
     $total_amount = 0;
-    foreach ($input['items'] as $item) {
-        $total_amount += $item['price'] * $item['quantity'];
+    $getProduct = $db->prepare("SELECT product_id, product_name, price, stock_quantity, supplier_id FROM products
+                                WHERE product_id = :product_id AND status = 'ACTIVE' AND approval_status = 'APPROVED'
+                                FOR UPDATE");
+    
+    foreach ($quantities as $product_id => $quantity) {
+        $getProduct->execute(['product_id' => $product_id]);
+        $product = $getProduct->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$product) {
+            $db->rollBack();
+            Response::error('A product in your cart is no longer available', 400);
+        }
+        
+        if ($product['stock_quantity'] < $quantity) {
+            $db->rollBack();
+            Response::error("Only {$product['stock_quantity']} of \"{$product['product_name']}\" left in stock", 400);
+        }
+        
+        $product['quantity'] = $quantity;
+        $products[] = $product;
+        $total_amount += $product['price'] * $quantity;
     }
     
+    $total_amount = round($total_amount, 2);
+    
     // Generate order number
-    $order_number = 'ORD-' . date('Y') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+    $order_number = 'ORD-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(4)));
     
     // Get shipping method
     $shipping_method = $input['shipping_method'] ?? 'Standard Shipping';
@@ -217,29 +257,20 @@ try {
             VALUES (:order_id, :product_id, :quantity, :price)";
     $stmt = $db->prepare($sql);
     
-    foreach ($input['items'] as $item) {
-        // Get product details including supplier
-        $getProduct = $db->prepare("SELECT product_name, supplier_id FROM products WHERE product_id = :product_id");
-        $getProduct->bindParam(':product_id', $item['product_id']);
-        $getProduct->execute();
-        $product = $getProduct->fetch(PDO::FETCH_ASSOC);
+    $updateStock = $db->prepare("UPDATE products SET stock_quantity = stock_quantity - :quantity WHERE product_id = :product_id");
+    
+    foreach ($products as $product) {
+        $stmt->execute([
+            'order_id' => $order_id,
+            'product_id' => $product['product_id'],
+            'quantity' => $product['quantity'],
+            'price' => $product['price']
+        ]);
         
-        if (!$product) {
-            continue;
-        }
-        
-        // Insert order item
-        $stmt->bindParam(':order_id', $order_id);
-        $stmt->bindParam(':product_id', $item['product_id']);
-        $stmt->bindParam(':quantity', $item['quantity']);
-        $stmt->bindParam(':price', $item['price']);
-        $stmt->execute();
-        
-        // Update product stock
-        $updateStock = $db->prepare("UPDATE products SET stock_quantity = stock_quantity - :quantity WHERE product_id = :product_id");
-        $updateStock->bindParam(':quantity', $item['quantity']);
-        $updateStock->bindParam(':product_id', $item['product_id']);
-        $updateStock->execute();
+        $updateStock->execute([
+            'quantity' => $product['quantity'],
+            'product_id' => $product['product_id']
+        ]);
         
         // Get supplier user_id for notification (only once per supplier)
         if (!in_array($product['supplier_id'], $notified_suppliers)) {

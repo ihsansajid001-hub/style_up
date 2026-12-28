@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/ImageUpload.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);
@@ -32,6 +33,10 @@ try {
     }
     
     $db = Database::getInstance()->getConnection();
+    
+    if (!in_array($userData['role'], ['SUPPLIER', 'ADMIN'], true)) {
+        Response::error('Access denied', 403);
+    }
     
     // Check if product exists and belongs to supplier (if supplier)
     if ($userData['role'] === 'SUPPLIER') {
@@ -64,34 +69,11 @@ try {
     }
     
     $uploadedImages = [];
-    $uploadDir = __DIR__ . '/../../uploads/';
-    
-    if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0755, true);
-    }
     
     $db->beginTransaction();
     
     foreach ($data['images'] as $index => $imageData) {
-        $imageUrl = null;
-        
-        // Handle base64 image
-        if (strpos($imageData, 'data:image') === 0) {
-            preg_match('/^data:image\/(\w+);base64,(.+)$/', $imageData, $matches);
-            if (count($matches) === 3) {
-                $imageType = $matches[1];
-                $imageContent = base64_decode($matches[2]);
-                
-                $filename = 'product_' . $data['product_id'] . '_' . time() . '_' . uniqid() . '.' . $imageType;
-                $filePath = $uploadDir . $filename;
-                
-                if (file_put_contents($filePath, $imageContent)) {
-                    $imageUrl = 'http://localhost/styleup/backend/uploads/' . $filename;
-                }
-            }
-        } else {
-            $imageUrl = $imageData;
-        }
+        $imageUrl = ImageUpload::toUrl($imageData, 'product_' . (int)$data['product_id']);
         
         if ($imageUrl) {
             // Set first image as primary if no primary exists
@@ -131,8 +113,13 @@ try {
         'images' => $uploadedImages
     ], 'Images uploaded successfully');
     
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    if ($db->inTransaction()) {
+    if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
     error_log("Add images error: " . $e->getMessage());

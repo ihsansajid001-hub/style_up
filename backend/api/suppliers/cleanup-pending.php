@@ -6,6 +6,12 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
+require_once __DIR__ . '/../../includes/Auth.class.php';
+
+// This deletes accounts: only the command line (cron) or an admin may run it
+if (PHP_SAPI !== 'cli' && !(new Auth())->verifyAdmin()) {
+    Response::unauthorized('Admin authentication required');
+}
 
 try {
     $db = Database::getInstance()->getConnection();

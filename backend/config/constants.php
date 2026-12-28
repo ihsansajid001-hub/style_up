@@ -5,8 +5,7 @@ define('APP_VERSION', '1.0.0');
 define('APP_URL', 'http://localhost:5173');
 define('API_URL', 'http://localhost/styleup-api');
 
-// JWT Secret Key (Change this in production!)
-define('JWT_SECRET_KEY', 'your_super_secret_jwt_key_change_in_production');
+// The key that signs login tokens is loaded in includes/Auth.class.php
 define('JWT_EXPIRY', 86400); // 24 hours
 
 // File upload settings

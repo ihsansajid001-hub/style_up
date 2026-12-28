@@ -3,10 +3,46 @@ require_once __DIR__ . '/../config/database.php';
 
 class Auth {
     private $db;
-    private $secretKey = 'styleup_secret_key_2024_change_in_production';
+    private $secretKey;
     
     public function __construct() {
         $this->db = Database::getInstance()->getConnection();
+        $this->secretKey = self::loadSecretKey();
+    }
+    
+    /**
+     * The key that signs login tokens. Anyone who knows it can log in as any
+     * user or admin, so it must never be committed.
+     * Uses the JWT_SECRET environment variable if set, otherwise a random key
+     * created once per installation in config/.jwt_secret (ignored by git).
+     */
+    private static function loadSecretKey() {
+        $secret = getenv('JWT_SECRET');
+        if (is_string($secret) && strlen($secret) >= 32) {
+            return $secret;
+        }
+        
+        $file = __DIR__ . '/../config/.jwt_secret';
+        
+        if (!is_file($file)) {
+            // Write to a temporary file first so no request reads a partial key
+            $temp = $file . '.' . bin2hex(random_bytes(6));
+            if (@file_put_contents($temp, bin2hex(random_bytes(32))) !== false) {
+                @chmod($temp, 0600);
+                if (is_file($file) || !@rename($temp, $file)) {
+                    @unlink($temp);
+                }
+            }
+            clearstatcache(true, $file);
+        }
+        
+        $secret = is_file($file) ? trim((string)file_get_contents($file)) : '';
+        
+        if (strlen($secret) < 32) {
+            throw new Exception('Login key missing: set JWT_SECRET or make backend/config writable');
+        }
+        
+        return $secret;
     }
     
     /**
@@ -296,7 +332,7 @@ class Auth {
             
             // Verify signature
             $expectedSignature = hash_hmac('sha256', $encoded, $this->secretKey);
-            if ($signature !== $expectedSignature) {
+            if (!hash_equals($expectedSignature, $signature)) {
                 return false;
             }
             

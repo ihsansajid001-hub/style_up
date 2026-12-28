@@ -16,7 +16,8 @@ try {
     $auth = new Auth();
     $tokenData = $auth->verifyToken($token);
     
-    if (!$tokenData) {
+    // Every customer's orders: admins only
+    if (!$tokenData || $tokenData['role'] !== 'ADMIN') {
         Response::error('Unauthorized', 401);
     }
     
