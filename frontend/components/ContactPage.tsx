@@ -1,7 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Mail, MapPin, Phone, Instagram, Facebook, Send, Headphones, MessageCircle, HelpCircle, Clock } from 'lucide-react';
+import { Mail, MapPin, Phone, Instagram, Facebook, Send, Headphones, MessageCircle, HelpCircle } from 'lucide-react';
+import { sendForm } from '../lib/contact-api-service';
 import { toast } from 'sonner';
+
+const FAQ = [
+  ['Do I need an account to order?', 'Yes. Create a free account, then add an address during checkout.'],
+  ['What does shipping cost?', 'Shipping is $15. It is free for orders over $100. The checkout shows the exact amount before you order.'],
+  ['How do I follow my order?', 'Open Order History after signing in. It shows the status of each item and the tracking number once the supplier adds it.'],
+  ['Can I return an item?', 'Send us a message with your order number and we will look at it with you.'],
+  ['Is my payment real?', 'No. This is a demo store and no money is taken.'],
+  ['How do I sell on Style Up?', 'Register as a supplier. An admin checks your account and your products before they appear in the shop.'],
+];
+
+const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
 export function ContactPage() {
   const [formData, setFormData] = useState({
@@ -10,29 +23,26 @@ export function ContactPage() {
     message: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const navigate = useNavigate();
+  const { hash, key } = useLocation();
+
+  // The footer links to /contact#faq
+  useEffect(() => {
+    if (hash) scrollTo(hash.slice(1));
+  }, [hash, key]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
-    // Simulate API call - In production, this would connect to Supabase and Nodemailer
     try {
-      // Mock API delay
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      // Mock success response
-      console.log('Form submitted:', formData);
-      
+      await sendForm('/contact/create.php', formData);
       toast.success('Message sent successfully!', {
-        description: "We'll get back to you within 24 hours.",
+        description: 'We will reply to your email address.',
       });
-
-      // Reset form
       setFormData({ name: '', email: '', message: '' });
-    } catch (error) {
-      toast.error('Failed to send message', {
-        description: 'Please try again later.',
-      });
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to send message');
     } finally {
       setIsSubmitting(false);
     }
@@ -78,36 +88,24 @@ export function ContactPage() {
                 </div>
                 <div>
                   <h2 className="text-2xl md:text-3xl text-foreground mb-1">
-                    24/7 Customer Support
+                    Customer Support
                   </h2>
                   <p className="text-muted-foreground">
-                    Our team is always here to help you
+                    Send us a message and we will reply by email
                   </p>
                 </div>
               </div>
               <div className="flex flex-col sm:flex-row gap-4">
-                <motion.a
-                  href="tel:+15551234567"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="flex items-center space-x-3 px-8 py-4 bg-primary text-primary-foreground rounded-full shadow-lg hover:shadow-xl transition-all"
-                >
-                  <Phone className="w-5 h-5" />
-                  <div className="text-left">
-                    <p className="text-xs opacity-80">Call Now</p>
-                    <p className="font-semibold">+1 (555) 123-4567</p>
-                  </div>
-                </motion.a>
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => toast.info('Live chat will be available soon!')}
+                  onClick={() => scrollTo('contact-form')}
                   className="flex items-center space-x-3 px-8 py-4 bg-card border-2 border-primary text-primary rounded-full shadow-lg hover:shadow-xl transition-all"
                 >
                   <MessageCircle className="w-5 h-5" />
                   <div className="text-left">
-                    <p className="text-xs opacity-80">Live Chat</p>
-                    <p className="font-semibold">Start Chat</p>
+                    <p className="text-xs opacity-80">Contact Form</p>
+                    <p className="font-semibold">Send a Message</p>
                   </div>
                 </motion.button>
               </div>
@@ -129,7 +127,7 @@ export function ContactPage() {
             <motion.div
               whileHover={{ y: -5 }}
               className="bg-card rounded-xl p-6 border border-border hover:border-primary/50 transition-all cursor-pointer"
-              onClick={() => toast.info('FAQ page coming soon!')}
+              onClick={() => scrollTo('faq')}
             >
               <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mb-4">
                 <HelpCircle className="w-7 h-7 text-primary" />
@@ -146,14 +144,14 @@ export function ContactPage() {
             <motion.div
               whileHover={{ y: -5 }}
               className="bg-card rounded-xl p-6 border border-border hover:border-primary/50 transition-all cursor-pointer"
-              onClick={() => toast.info('Order tracking coming soon!')}
+              onClick={() => navigate('/order-tracking')}
             >
               <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mb-4">
                 <MapPin className="w-7 h-7 text-primary" />
               </div>
               <h3 className="text-xl text-foreground mb-2">Track Order</h3>
               <p className="text-muted-foreground mb-4">
-                Check the status of your order and get real-time delivery updates.
+                Check the status of your order and find your tracking number.
               </p>
               <span className="text-primary text-sm hover:underline">
                 Track Now →
@@ -163,23 +161,35 @@ export function ContactPage() {
             <motion.div
               whileHover={{ y: -5 }}
               className="bg-card rounded-xl p-6 border border-border hover:border-primary/50 transition-all cursor-pointer"
-              onClick={() => toast.info('Support center coming soon!')}
+              onClick={() => scrollTo('contact-form')}
             >
               <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-                <Clock className="w-7 h-7 text-primary" />
+                <MessageCircle className="w-7 h-7 text-primary" />
               </div>
-              <h3 className="text-xl text-foreground mb-2">Support Center</h3>
+              <h3 className="text-xl text-foreground mb-2">Ask Support</h3>
               <p className="text-muted-foreground mb-4">
-                Browse our complete support documentation and video tutorials.
+                Is your question not in the list? Write to us with the contact form.
               </p>
               <span className="text-primary text-sm hover:underline">
-                Learn More →
+                Write to Us →
               </span>
             </motion.div>
           </div>
         </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+        <section id="faq" className="mb-12 scroll-mt-24">
+          <h2 className="text-3xl text-foreground text-center mb-8">Frequently Asked Questions</h2>
+          <div className="max-w-3xl mx-auto space-y-3">
+            {FAQ.map(([question, answer]) => (
+              <details key={question} className="bg-card rounded-xl p-5 border border-border">
+                <summary className="text-foreground cursor-pointer">{question}</summary>
+                <p className="text-muted-foreground mt-3">{answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <div id="contact-form" className="grid grid-cols-1 lg:grid-cols-2 gap-12 scroll-mt-24">
           {/* Contact Form */}
           <motion.div
             initial={{ opacity: 0, x: -30 }}
@@ -274,7 +284,8 @@ export function ContactPage() {
           >
             {/* Contact Details */}
             <div className="bg-card rounded-2xl p-8 border border-border space-y-6">
-              <h2 className="text-2xl text-foreground mb-6">Contact Information</h2>
+              <h2 className="text-2xl text-foreground mb-2">Contact Information</h2>
+              <p className="text-sm text-muted-foreground">Demo content: these contact details and hours are examples.</p>
               
               <div className="space-y-6">
                 <div className="flex items-start space-x-4">
@@ -319,6 +330,7 @@ export function ContactPage() {
               <div className="flex flex-wrap gap-4">
                 <motion.a
                   href="#"
+                  onClick={(e) => { e.preventDefault(); toast.info('This is a demo store, so there is no Instagram page yet.'); }}
                   whileHover={{ scale: 1.05, y: -2 }}
                   whileTap={{ scale: 0.95 }}
                   className="flex items-center space-x-3 px-6 py-3 rounded-full bg-primary/10 hover:bg-primary/20 transition-colors"
@@ -330,6 +342,7 @@ export function ContactPage() {
 
                 <motion.a
                   href="#"
+                  onClick={(e) => { e.preventDefault(); toast.info('This is a demo store, so there is no Facebook page yet.'); }}
                   whileHover={{ scale: 1.05, y: -2 }}
                   whileTap={{ scale: 0.95 }}
                   className="flex items-center space-x-3 px-6 py-3 rounded-full bg-primary/10 hover:bg-primary/20 transition-colors"
@@ -341,6 +354,7 @@ export function ContactPage() {
 
                 <motion.a
                   href="#"
+                  onClick={(e) => { e.preventDefault(); toast.info('This is a demo store, so there is no TikTok page yet.'); }}
                   whileHover={{ scale: 1.05, y: -2 }}
                   whileTap={{ scale: 0.95 }}
                   className="flex items-center space-x-3 px-6 py-3 rounded-full bg-primary/10 hover:bg-primary/20 transition-colors"

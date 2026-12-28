@@ -1,69 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Bell, Check, Trash2, Package, ShoppingBag, AlertCircle, Gift, User, Store } from 'lucide-react';
-import { 
-  getNotifications, 
-  getUnreadCount, 
-  markAsRead, 
-  markAllAsRead, 
-  deleteNotification,
-  Notification 
-} from '../../lib/notification-service';
+import { useNotifications, type Notification } from '../../lib/notification-service';
 import { useAdminAuth } from '../../lib/admin-auth-context';
 
 export function AdminNotifications() {
   const { admin } = useAdminAuth();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications: allNotifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications('admin', admin?.id);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
-
-  useEffect(() => {
-    if (!admin) return;
-    
-    loadNotifications();
-
-    // Listen for real-time updates
-    const handleNewNotification = () => loadNotifications();
-    const handleNotificationsUpdated = () => loadNotifications();
-
-    window.addEventListener('newNotification', handleNewNotification);
-    window.addEventListener('notificationsUpdated', handleNotificationsUpdated);
-
-    return () => {
-      window.removeEventListener('newNotification', handleNewNotification);
-      window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
-    };
-  }, [admin?.id, filter]);
-
-  const loadNotifications = () => {
-    if (!admin) return;
-    const allNotifs = getNotifications(admin.id, 'admin');
-    const unread = getUnreadCount(admin.id, 'admin');
-    
-    if (filter === 'unread') {
-      setNotifications(allNotifs.filter(n => !n.read));
-    } else {
-      setNotifications(allNotifs);
-    }
-    
-    setUnreadCount(unread);
-  };
-
-  const handleMarkAsRead = (notificationId: string) => {
-    markAsRead(notificationId);
-    loadNotifications();
-  };
-
-  const handleMarkAllAsRead = () => {
-    if (!admin) return;
-    markAllAsRead(admin.id, 'admin');
-    loadNotifications();
-  };
-
-  const handleDelete = (notificationId: string) => {
-    deleteNotification(notificationId);
-    loadNotifications();
-  };
+  const notifications = filter === 'unread' ? allNotifications.filter(n => !n.read) : allNotifications;
 
   const getNotificationIcon = (type: Notification['type']) => {
     switch (type) {
@@ -118,7 +63,7 @@ export function AdminNotifications() {
         </div>
         {unreadCount > 0 && (
           <button
-            onClick={handleMarkAllAsRead}
+            onClick={markAllAsRead}
             className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors text-sm"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
@@ -238,7 +183,7 @@ export function AdminNotifications() {
                     <div className="flex items-center space-x-2">
                       {!notification.read && (
                         <button
-                          onClick={() => handleMarkAsRead(notification.id)}
+                          onClick={() => markAsRead(notification.id)}
                           className="flex items-center space-x-1 px-3 py-1 text-xs text-primary hover:bg-primary/10 rounded transition-colors"
                           title="Mark as read"
                         >
@@ -247,7 +192,7 @@ export function AdminNotifications() {
                         </button>
                       )}
                       <button
-                        onClick={() => handleDelete(notification.id)}
+                        onClick={() => deleteNotification(notification.id)}
                         className="flex items-center space-x-1 px-3 py-1 text-xs text-muted-foreground hover:text-red-500 hover:bg-red-50 rounded transition-colors"
                         title="Delete"
                       >

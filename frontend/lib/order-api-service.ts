@@ -53,7 +53,6 @@ export async function createOrder(orderData: {
   items: Array<{
     product_id: number;
     quantity: number;
-    price: number;
   }>;
   address_id?: number;
   address?: {

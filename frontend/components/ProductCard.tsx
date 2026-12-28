@@ -192,7 +192,7 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
               />
             ))}
             <span className="text-sm text-muted-foreground ml-2">
-              {product.rating}
+              {product.reviewCount ? `${product.rating} (${product.reviewCount})` : 'No reviews yet'}
             </span>
           </div>
 

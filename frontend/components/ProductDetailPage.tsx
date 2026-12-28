@@ -5,6 +5,7 @@ import { Product } from '../lib/mock-data';
 import { useCart } from '../lib/cart-context';
 import { useAuth } from '../lib/auth-context';
 import { useReviews } from '../lib/reviews-context';
+import { useWishlist } from '../lib/wishlist-context';
 import { toast } from 'sonner';
 import { ProductRatingsAndComments } from './ProductRatingsAndComments';
 import { InfoModal } from './InfoModal';
@@ -17,26 +18,21 @@ interface ProductDetailPageProps {
 
 export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetailPageProps) {
   const { addItem } = useCart();
-  const { isAuthenticated } = useAuth();
-  const { getProductRatingStats } = useReviews();
+  const { isAuthenticated, user } = useAuth();
+  const { getProductReviews } = useReviews();
+  const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
-  const [isWishlisted, setIsWishlisted] = useState(false);
   const [validationModalOpen, setValidationModalOpen] = useState(false);
   const [validationMessage, setValidationMessage] = useState('');
 
   // Get real rating stats for this product
-  const ratingStats = getProductRatingStats(product.id);
+  const { stats: ratingStats } = getProductReviews(product.id);
+  const isWishlisted = isInWishlist(product.id);
 
-  // Mock product images (same image shown multiple times for demo)
-  const productImages = [
-    product.image,
-    product.image,
-    product.image,
-    product.image
-  ];
+  const productImages = product.images?.length ? product.images : [product.image];
 
   // Use supplier-defined sizes and colors if available, otherwise use defaults
   const sizes = product.availableSizes && product.availableSizes.length > 0 
@@ -114,14 +110,23 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
     );
   };
 
-  const handleWishlist = () => {
+  const handleWishlist = async () => {
     if (!isAuthenticated) {
       toast.error('Please log in to add to wishlist');
       return;
     }
 
-    setIsWishlisted(!isWishlisted);
-    toast.success(isWishlisted ? 'Removed from wishlist' : 'Added to wishlist');
+    if (user?.accountType !== 'user') {
+      toast.error('Wishlist is only available for customers');
+      return;
+    }
+
+    try {
+      await (isWishlisted ? removeFromWishlist(product.id) : addToWishlist(product.id));
+      toast.success(isWishlisted ? 'Removed from wishlist' : 'Added to wishlist');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update wishlist');
+    }
   };
 
   const handleBuyNow = () => {
@@ -218,18 +223,22 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
               </AnimatePresence>
 
               {/* Navigation Arrows */}
-              <button
-                onClick={prevImage}
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors"
-              >
-                <ChevronLeft className="w-5 h-5 text-foreground" />
-              </button>
-              <button
-                onClick={nextImage}
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors"
-              >
-                <ChevronRight className="w-5 h-5 text-foreground" />
-              </button>
+              {productImages.length > 1 && (
+                <>
+                  <button
+                    onClick={prevImage}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors"
+                  >
+                    <ChevronLeft className="w-5 h-5 text-foreground" />
+                  </button>
+                  <button
+                    onClick={nextImage}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors"
+                  >
+                    <ChevronRight className="w-5 h-5 text-foreground" />
+                  </button>
+                </>
+              )}
 
               {/* Wishlist Button */}
               <button
@@ -261,7 +270,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
 
             {/* Thumbnail Images */}
             <div className="grid grid-cols-4 gap-3">
-              {productImages.map((image, index) => (
+              {productImages.length > 1 && productImages.map((image, index) => (
                 <button
                   key={index}
                   onClick={() => setCurrentImageIndex(index)}
@@ -317,7 +326,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                     <Star
                       key={i}
                       className={`w-5 h-5 ${
-                        i < Math.floor(ratingStats.averageRating || product.rating)
+                        i < Math.floor(ratingStats.averageRating)
                           ? 'fill-yellow-400 text-yellow-400'
                           : 'text-gray-300'
                       }`}
@@ -330,7 +339,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                 >
                   {ratingStats.totalReviews > 0 
                     ? `${ratingStats.averageRating.toFixed(1)} (${ratingStats.totalReviews} ${ratingStats.totalReviews === 1 ? 'review' : 'reviews'})`
-                    : `${product.rating} (No reviews yet)`
+                    : 'No reviews yet'
                   }
                 </span>
               </div>
@@ -342,16 +351,19 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                 >
                   ${product.price.toFixed(2)}
                 </span>
-                {/* Mock original price */}
-                <span 
-                  className="text-xl text-muted-foreground line-through"
-                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                >
-                  ${(product.price * 1.3).toFixed(2)}
-                </span>
-                <span className="px-2 py-1 bg-red-500/10 text-red-600 text-sm rounded">
-                  -23%
-                </span>
+                {product.originalPrice && product.originalPrice > product.price && (
+                  <>
+                    <span 
+                      className="text-xl text-muted-foreground line-through"
+                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                    >
+                      ${product.originalPrice.toFixed(2)}
+                    </span>
+                    <span className="px-2 py-1 bg-red-500/10 text-red-600 text-sm rounded">
+                      -{Math.round((1 - product.price / product.originalPrice) * 100)}%
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -361,7 +373,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                 className="text-muted-foreground text-base leading-relaxed"
                 style={{ fontFamily: 'Cormorant Garamond, serif' }}
               >
-                {product.description}. This premium product is crafted with attention to detail and quality materials, ensuring both style and durability. Perfect for any occasion.
+                {product.description}
               </p>
             </div>
 
@@ -375,12 +387,6 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                   >
                     Select Size
                   </label>
-                  <button 
-                    className="text-sm text-primary hover:text-primary/80"
-                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                  >
-                    Size Guide
-                  </button>
                 </div>
                 <div className="grid grid-cols-6 gap-2">
                   {sizes.map((size) => (
@@ -521,7 +527,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                     className="text-xs text-muted-foreground"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
-                    On all orders
+                    On orders over $100
                   </p>
                 </div>
               </div>
@@ -539,7 +545,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                     className="text-xs text-muted-foreground"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
-                    30-day policy
+                    Contact us to return an item
                   </p>
                 </div>
               </div>
@@ -551,13 +557,13 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                     className="text-sm text-foreground"
                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                   >
-                    Secure Payment
+                    Demo Store
                   </p>
                   <p 
                     className="text-xs text-muted-foreground"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
-                    100% protected
+                    No real payment is taken
                   </p>
                 </div>
               </div>
@@ -572,7 +578,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
           transition={{ delay: 0.4, duration: 0.6 }}
           className="mt-12"
         >
-          <ProductRatingsAndComments productId={product.id} productName={product.name} />
+          <ProductRatingsAndComments productId={product.id} />
         </motion.div>
       </div>
 

@@ -6,6 +6,7 @@ import { AddProductModal } from '../AddProductModal'; // Used for editing only
 import { getAllProducts, updateProduct, deleteProduct, getProductAnalytics } from '../../lib/admin-api-service';
 import { SafeImage } from '../SafeImage';
 import { productSyncService } from '../../lib/product-sync-service';
+import { serverDate } from '../../lib/dates';
 
 interface Product {
   id: string;
@@ -736,7 +737,7 @@ export function ProductManagement() {
                                       </div>
                                     </td>
                                     <td className="px-4 py-3 text-sm text-muted-foreground">
-                                      {new Date(order.orderDate).toLocaleDateString()}
+                                      {new Date(serverDate(order.orderDate)).toLocaleDateString()}
                                     </td>
                                     <td className="px-4 py-3 text-sm text-foreground">{order.quantity}</td>
                                     <td className="px-4 py-3 text-sm text-foreground font-medium">

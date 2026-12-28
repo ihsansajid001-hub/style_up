@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/ActivityLogger.class.php';
 require_once __DIR__ . '/../../includes/ImageUpload.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -69,6 +70,8 @@ try {
         $db->prepare("UPDATE users SET profile_picture = :picture WHERE user_id = :user_id")
             ->execute(['picture' => $picture, 'user_id' => $userData['user_id']]);
     }
+    
+    (new ActivityLogger())->logUserActivity($userData['user_id'], 'PROFILE_UPDATED', 'Profile updated');
     
     Response::success(array_key_exists('avatar', $input) ? ['avatar' => $picture] : null, 'Profile updated successfully');
     

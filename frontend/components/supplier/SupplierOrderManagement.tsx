@@ -3,12 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Package, ChevronDown, ChevronUp, Calendar, MapPin, User, Phone, Mail, Check, X } from 'lucide-react';
 import { getSupplierOrders, updateOrderStatus } from '../../lib/order-api-service';
 import { toast } from 'sonner';
+import { serverDate } from '../../lib/dates';
 
 interface Order {
   order_id: number;
   order_number: string;
   order_date: string;
-  total_amount: string;
   supplier_total: number;
   status: string;
   shipping_method: string;
@@ -104,7 +104,7 @@ export function SupplierOrderManagement() {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return new Date(serverDate(dateString)).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -133,7 +133,7 @@ export function SupplierOrderManagement() {
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2">
-        {['all', 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED'].map((status) => (
+        {['all', 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((status) => (
           <button
             key={status}
             onClick={() => setFilterStatus(status)}

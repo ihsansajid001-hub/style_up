@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Filter } from 'lucide-react';
-import { categories, Product } from '../lib/mock-data';
+import { Product } from '../lib/mock-data';
 import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 
@@ -14,6 +14,7 @@ export function FashionPage({ onProductSelect, onNavigate }: FashionPageProps) {
   const { products: allProducts } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
+  const categories = ['all', ...new Set(allProducts.map(product => product.category))];
 
   // Filter products
   const filteredProducts = allProducts.filter((product) => {
@@ -69,7 +70,7 @@ export function FashionPage({ onProductSelect, onNavigate }: FashionPageProps) {
                   Category
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {categories.fashion.map((category) => (
+                  {categories.map((category) => (
                     <motion.button
                       key={category}
                       onClick={() => setSelectedCategory(category)}

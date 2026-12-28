@@ -1,21 +1,12 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { productSyncService } from './product-sync-service';
 import { API_URL } from './config';
+import type { Product } from './mock-data';
 
+// Colours and sizes are stored as a comma separated list
+const toList = (value?: string | null) => (value ? value.split(',').map(part => part.trim()).filter(Boolean) : []);
 
-export interface Product {
-  id: string;
-  name: string;
-  price: number;
-  category: string;
-  rating: number;
-  image: string;
-  description: string;
-  stock: number;
-  availableColors?: string[];
-  availableSizes?: string[];
-  supplierId?: string;
-}
+export type { Product };
 
 interface ProductsContextType {
   products: Product[];
@@ -50,6 +41,12 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
           image: p.main_image || p.images?.[0] || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500',
           description: p.description || '',
           stock: parseInt(p.stock_quantity) || 0,
+          images: p.images?.length ? p.images : undefined,
+          originalPrice: parseFloat(p.original_price) || undefined,
+          discountPercentage: parseFloat(p.discount_percentage) || undefined,
+          reviewCount: p.review_count || 0,
+          availableColors: toList(p.color),
+          availableSizes: toList(p.size),
           supplierId: p.supplier_id?.toString()
         }));
         
@@ -70,27 +67,22 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     
     // Subscribe to product sync events - only refresh for approved products
     const unsubscribeCreated = productSyncService.on('product-created', () => {
-      console.log('🔄 Product created - checking if approved for public view');
       fetchProducts();
     });
     
     const unsubscribeUpdated = productSyncService.on('product-updated', () => {
-      console.log('🔄 Product updated - refreshing public view');
       fetchProducts();
     });
     
     const unsubscribeDeleted = productSyncService.on('product-deleted', () => {
-      console.log('🔄 Product deleted - refreshing public view');
       fetchProducts();
     });
     
     const unsubscribeApproved = productSyncService.on('product-approved', () => {
-      console.log('🔄 Product approved - adding to public view');
       fetchProducts();
     });
     
     const unsubscribeRejected = productSyncService.on('product-rejected', () => {
-      console.log('🔄 Product rejected - removing from public view');
       fetchProducts();
     });
     

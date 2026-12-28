@@ -11,6 +11,10 @@ export interface Product {
   stock: number; // Available quantity in stock
   availableColors?: string[]; // Colors available for this product
   availableSizes?: string[]; // Sizes available for this product
+  images?: string[]; // All images, the main one first
+  originalPrice?: number; // Price before the discount
+  discountPercentage?: number;
+  reviewCount?: number;
   supplierId?: string; // ID of the supplier who added this product
 }
 

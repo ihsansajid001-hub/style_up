@@ -1,112 +1,42 @@
-// Activity Logger for tracking user and supplier login/logout activities
+// Shows the activity log the backend keeps in the activity_logs table
+import { getActivityLogs as fetchActivityLogs } from './admin-api-service';
+import { serverDate } from './dates';
 
 export interface ActivityLog {
   id: string;
   userId: string;
   userName: string;
   userEmail: string;
-  accountType?: 'user' | 'supplier' | 'admin';
-  action: 'login' | 'logout' | 'register' | 'profile_update' | 'password_change' | 'order_placed' | 'product_added' | 'product_updated' | 'product_deleted';
+  accountType: 'user' | 'supplier' | 'admin';
+  action: string; // For example login, logout or product_created
   timestamp: string;
-  ipAddress?: string;
-  userAgent?: string;
-  details?: string;
+  details: string;
 }
 
-const ACTIVITY_LOG_KEY = 'activity_logs';
-
-// Get all activity logs
-export function getActivityLogs(): ActivityLog[] {
-  try {
-    const logs = localStorage.getItem(ACTIVITY_LOG_KEY);
-    return logs ? JSON.parse(logs) : [];
-  } catch (error) {
-    console.error('Error reading activity logs:', error);
-    return [];
-  }
-}
-
-// Add a new activity log
-export function logActivity(log: Omit<ActivityLog, 'id' | 'timestamp'>): void {
-  try {
-    const logs = getActivityLogs();
-    const newLog: ActivityLog = {
-      ...log,
-      id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      timestamp: new Date().toISOString(),
-      ipAddress: getMockIPAddress(),
-      userAgent: navigator.userAgent,
-    };
-    
-    logs.unshift(newLog); // Add to beginning (most recent first)
-    
-    // Keep only last 1000 logs to prevent localStorage overflow
-    const trimmedLogs = logs.slice(0, 1000);
-    
-    localStorage.setItem(ACTIVITY_LOG_KEY, JSON.stringify(trimmedLogs));
-  } catch (error) {
-    console.error('Error logging activity:', error);
-  }
-}
-
-// Get logs for a specific user
-export function getUserActivityLogs(userId: string): ActivityLog[] {
-  return getActivityLogs().filter(log => log.userId === userId);
-}
-
-// Get logs by account type
-export function getLogsByAccountType(accountType: 'user' | 'supplier' | 'admin'): ActivityLog[] {
-  return getActivityLogs().filter(log => log.accountType === accountType);
-}
-
-// Get logs by action type
-export function getLogsByAction(action: ActivityLog['action']): ActivityLog[] {
-  return getActivityLogs().filter(log => log.action === action);
-}
-
-// Get logs within a date range
-export function getLogsByDateRange(startDate: Date, endDate: Date): ActivityLog[] {
-  return getActivityLogs().filter(log => {
-    const logDate = new Date(log.timestamp);
-    return logDate >= startDate && logDate <= endDate;
-  });
-}
-
-// Search logs
-export function searchLogs(query: string): ActivityLog[] {
-  const lowerQuery = query.toLowerCase();
-  return getActivityLogs().filter(log => 
-    log.userName.toLowerCase().includes(lowerQuery) ||
-    log.userEmail.toLowerCase().includes(lowerQuery) ||
-    log.action.toLowerCase().includes(lowerQuery) ||
-    log.details?.toLowerCase().includes(lowerQuery)
-  );
-}
-
-// Clear all logs (admin only)
-export function clearActivityLogs(): void {
-  localStorage.removeItem(ACTIVITY_LOG_KEY);
-}
-
-// Mock IP address for demo purposes
-function getMockIPAddress(): string {
-  return `192.168.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
-}
-
-// Format action for display
-export function formatAction(action: ActivityLog['action']): string {
-  const actionMap: Record<ActivityLog['action'], string> = {
-    login: 'Logged In',
-    logout: 'Logged Out',
-    register: 'Registered',
-    profile_update: 'Updated Profile',
-    password_change: 'Changed Password',
-    order_placed: 'Placed Order',
-    product_added: 'Added Product',
-    product_updated: 'Updated Product',
-    product_deleted: 'Deleted Product',
+// CUSTOMER_LOGIN, SUPPLIER_LOGIN and ADMIN_LOGIN are all shown as a login
+export function toActivityLog(row: any): ActivityLog {
+  const accountType = row.admin_id ? 'admin' : row.supplier_name ? 'supplier' : 'user';
+  const email = row.admin_email || row.user_email || '';
+  return {
+    id: String(row.log_id),
+    userId: `${accountType}-${row.admin_id || row.user_id}`,
+    userName: row.admin_name || row.supplier_name || row.customer_name || email || 'Deleted account',
+    userEmail: email,
+    accountType,
+    action: row.action_type.toLowerCase().replace(/^(admin|customer|supplier)_(login|logout)$/, '$2'),
+    timestamp: serverDate(row.timestamp),
+    details: row.description || '',
   };
-  return actionMap[action] || action;
+}
+
+export async function getActivityLogs(): Promise<ActivityLog[]> {
+  const data = await fetchActivityLogs();
+  return data.logs.map(toActivityLog);
+}
+
+// Format action for display, product_created becomes Product Created
+export function formatAction(action: string): string {
+  return action.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
 // Format timestamp for display

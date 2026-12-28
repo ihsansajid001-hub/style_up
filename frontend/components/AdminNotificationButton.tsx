@@ -1,41 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { Bell, X, Check, Trash2, Package, ShoppingBag, AlertCircle, Gift } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  getNotifications, 
-  getUnreadCount, 
-  markAsRead, 
-  markAllAsRead, 
-  deleteNotification,
-  Notification 
-} from '../lib/notification-service';
+import { useNotifications, type Notification } from '../lib/notification-service';
 import { useAdminAuth } from '../lib/admin-auth-context';
 
 export function AdminNotificationButton() {
   const { admin } = useAdminAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications('admin', admin?.id);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Load notifications
-  useEffect(() => {
-    if (!admin) return;
-    
-    loadNotifications();
-
-    // Listen for real-time updates
-    const handleNewNotification = () => loadNotifications();
-    const handleNotificationsUpdated = () => loadNotifications();
-
-    window.addEventListener('newNotification', handleNewNotification);
-    window.addEventListener('notificationsUpdated', handleNotificationsUpdated);
-
-    return () => {
-      window.removeEventListener('newNotification', handleNewNotification);
-      window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
-    };
-  }, [admin?.id]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -53,30 +26,6 @@ export function AdminNotificationButton() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
-
-  const loadNotifications = () => {
-    if (!admin) return;
-    const notifs = getNotifications(admin.id, 'admin');
-    const unread = getUnreadCount(admin.id, 'admin');
-    setNotifications(notifs);
-    setUnreadCount(unread);
-  };
-
-  const handleMarkAsRead = (notificationId: string) => {
-    markAsRead(notificationId);
-    loadNotifications();
-  };
-
-  const handleMarkAllAsRead = () => {
-    if (!admin) return;
-    markAllAsRead(admin.id, 'admin');
-    loadNotifications();
-  };
-
-  const handleDelete = (notificationId: string) => {
-    deleteNotification(notificationId);
-    loadNotifications();
-  };
 
   const getNotificationIcon = (type: Notification['type']) => {
     switch (type) {
@@ -160,7 +109,7 @@ export function AdminNotificationButton() {
               <div className="flex items-center space-x-2">
                 {unreadCount > 0 && (
                   <button
-                    onClick={handleMarkAllAsRead}
+                    onClick={markAllAsRead}
                     className="text-xs text-primary hover:text-primary/80 transition-colors"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
@@ -245,7 +194,7 @@ export function AdminNotificationButton() {
                             <div className="flex items-center space-x-2">
                               {!notification.read && (
                                 <button
-                                  onClick={() => handleMarkAsRead(notification.id)}
+                                  onClick={() => markAsRead(notification.id)}
                                   className="text-primary hover:text-primary/80 transition-colors"
                                   title="Mark as read"
                                 >
@@ -253,7 +202,7 @@ export function AdminNotificationButton() {
                                 </button>
                               )}
                               <button
-                                onClick={() => handleDelete(notification.id)}
+                                onClick={() => deleteNotification(notification.id)}
                                 className="text-muted-foreground hover:text-red-500 transition-colors"
                                 title="Delete"
                               >

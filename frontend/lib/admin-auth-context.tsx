@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
-import { logActivity } from './activity-logger';
 import { API_URL } from './config';
 
 export interface Admin {
@@ -83,16 +82,6 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
           expiresAt: Date.now() + (24 * 60 * 60 * 1000) // 24 hours
         }));
 
-        // Log the admin login activity
-        logActivity({
-          userId: admin.id,
-          userName: admin.name,
-          userEmail: admin.email,
-          accountType: 'admin',
-          action: 'login',
-          details: `Admin login from ${navigator.userAgent.substring(0, 50)}...`
-        });
-
         return { success: true };
       } else {
         return { success: false, error: data.message || 'Invalid admin credentials' };
@@ -104,16 +93,10 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const adminSignOut = () => {
-    if (admin) {
-      // Log the admin logout activity
-      logActivity({
-        userId: admin.id,
-        userName: admin.name,
-        userEmail: admin.email,
-        accountType: 'admin',
-        action: 'logout',
-        details: 'Admin logged out'
-      });
+    const { token } = JSON.parse(localStorage.getItem('styleup_admin_auth') || '{}');
+    if (token) {
+      // Only for the activity log, the sign out does not wait for it
+      fetch(`${API_URL}/auth/logout.php`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
     }
     setAdmin(null);
     localStorage.removeItem('styleup_admin_auth');

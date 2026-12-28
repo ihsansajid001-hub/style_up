@@ -4,6 +4,7 @@ import { Package, ChevronDown, ChevronUp, Calendar, Truck, MapPin, ArrowLeft, Cl
 import { useAuth } from '../lib/auth-context';
 import { getCustomerOrders } from '../lib/order-api-service';
 import { toast } from 'sonner';
+import { serverDate } from '../lib/dates';
 
 interface OrderHistoryPageProps {
   onNavigate: (page: string) => void;
@@ -13,6 +14,10 @@ interface Order {
   order_id: number;
   order_number: string;
   order_date: string;
+  subtotal: string;
+  discount_amount: string;
+  shipping_amount: string;
+  tax_amount: string;
   total_amount: string;
   status: string;
   shipping_method: string;
@@ -35,6 +40,9 @@ interface Order {
     image_url: string;
     supplier_id: number;
     supplier_name: string;
+    status: string;
+    tracking_number?: string;
+    carrier?: string;
   }>;
 }
 
@@ -89,7 +97,7 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return new Date(serverDate(dateString)).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -336,6 +344,10 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                                   >
                                     Quantity: {item.quantity}
                                   </p>
+                                  <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                                    {item.status.charAt(0) + item.status.slice(1).toLowerCase()}
+                                    {item.tracking_number && ` · Tracking: ${[item.carrier, item.tracking_number].filter(Boolean).join(' ')}`}
+                                  </p>
                                 </div>
                                 <div className="text-right">
                                   <p 
@@ -354,6 +366,22 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                               </div>
                             ))}
                           </div>
+                        </div>
+
+                        {/* Amounts as stored with the order */}
+                        <div className="space-y-1 text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                          {[
+                            ['Subtotal', order.subtotal],
+                            ['Discount', order.discount_amount],
+                            ['Shipping', order.shipping_amount],
+                            ['Tax', order.tax_amount],
+                            ['Total', order.total_amount],
+                          ].filter(([label, amount]) => label !== 'Discount' || Number(amount) > 0).map(([label, amount]) => (
+                            <div key={label} className={`flex justify-between ${label === 'Total' ? 'text-foreground font-semibold' : ''}`}>
+                              <span>{label}</span>
+                              <span>{label === 'Discount' && '-'}${Number(amount).toFixed(2)}</span>
+                            </div>
+                          ))}
                         </div>
 
                         {/* Order Status Timeline */}

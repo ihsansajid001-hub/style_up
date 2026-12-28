@@ -1,4 +1,5 @@
 import type { Order } from './data-store';
+import { serverDate } from './dates';
 
 // Converts an order from the backend to the format the dashboards use
 export function toOrder(o: any): Order {
@@ -11,24 +12,21 @@ export function toOrder(o: any): Order {
     total: Number(item.price) * Number(item.quantity),
   }));
 
-  // The database stores the total, the rest is tax (8%) and shipping.
-  // Suppliers only see their own part of an order, without tax and shipping.
-  const total = Number(o.supplier_total ?? o.total_amount);
-  const subtotal = items.reduce((sum: number, item: { total: number }) => sum + item.total, 0);
-  const extra = Math.max(0, total - subtotal);
-  const tax = Math.min(extra, Math.round(subtotal * 8) / 100);
+  // Suppliers only see their own part of an order, without tax and shipping
+  const isSupplierPart = o.supplier_total !== undefined;
+  const total = Number(isSupplierPart ? o.supplier_total : o.total_amount);
   const paymentStatuses: Record<string, Order['paymentStatus']> = { COMPLETED: 'paid', FAILED: 'failed' };
 
   return {
     id: String(o.order_id),
     orderNumber: o.order_number,
-    date: o.created_at.replace(' ', 'T'),
+    date: serverDate(o.created_at),
     status: o.status.toLowerCase(),
     paymentStatus: paymentStatuses[o.payment_status] || 'pending',
     items,
-    subtotal,
-    shipping: extra - tax,
-    tax,
+    subtotal: isSupplierPart ? total : Number(o.subtotal),
+    shipping: isSupplierPart ? 0 : Number(o.shipping_amount),
+    tax: isSupplierPart ? 0 : Number(o.tax_amount),
     total,
     shippingAddress: {
       fullName: o.full_name || o.customer_name || o.email || 'Unknown customer',

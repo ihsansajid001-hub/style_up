@@ -238,8 +238,8 @@ export const getAllCategories = async () => {
 // ANALYTICS APIs
 // ============================================
 
-export const getAnalytics = async () => {
-  const response = await apiRequest('/admin/analytics/get-stats.php');
+export const getAnalytics = async (days: number) => {
+  const response = await apiRequest(`/admin/analytics/get-stats.php?days=${days}`);
   return response.data;
 };
 
@@ -248,7 +248,7 @@ export const getAnalytics = async () => {
 // ============================================
 
 export const getActivityLogs = async () => {
-  const response = await apiRequest('/admin/activity-logs/get-all.php');
+  const response = await apiRequest('/admin/activity-logs/get-all.php?limit=1000');
   return response.data;
 };
 

@@ -1,64 +1,36 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Star, MessageCircle, Check, X } from 'lucide-react';
-import { getOrders } from '../lib/data-store';
 import { useAuth } from '../lib/auth-context';
-import { useReviews, Rating, Comment } from '../lib/reviews-context';
+import { useProducts } from '../lib/products-context';
+import { useReviews } from '../lib/reviews-context';
 import { toast } from 'sonner';
 
-interface ProductRatingsAndCommentsProps {
-  productId: string;
-  productName: string;
-}
-
-export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommentsProps) {
+export function ProductRatingsAndComments({ productId }: { productId: string }) {
   const { user } = useAuth();
-  const { 
-    getProductRatings, 
-    getProductComments, 
-    addRating, 
-    addComment
-  } = useReviews();
-  
-  // Load from context
-  const ratings = getProductRatings(productId);
-  const comments = getProductComments(productId);
+  const { refreshProducts } = useProducts();
+  const { getProductReviews, loadReviews, addReview } = useReviews();
+  const { reviews, stats } = getProductReviews(productId);
+  const { averageRating, totalReviews } = stats;
 
   const [showRatingForm, setShowRatingForm] = useState(false);
-  const [showCommentForm, setShowCommentForm] = useState(false);
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Check if user has purchased this product
-  const hasPurchased = () => {
-    if (!user) return false;
-    const orders = getOrders().filter(order => order.userId === user.id);
-    return orders.some(order => 
-      order.items.some(item => item.productId === productId) &&
-      (order.status === 'delivered' || order.status === 'processing' || order.status === 'shipped')
-    );
+  useEffect(() => {
+    loadReviews(productId).catch(error => console.error('Failed to load reviews:', error));
+  }, [productId, loadReviews]);
+
+  const closeForm = () => {
+    setShowRatingForm(false);
+    setRating(0);
+    setComment('');
   };
 
-  // Check if user already rated this product
-  const userRating = ratings.find(r => r.userId === user?.id);
-  const hasRated = () => !!userRating;
-
-  // Get user's comments
-
-  const handleSubmitRating = async (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!user) {
-      toast.error('Please sign in to rate this product');
-      return;
-    }
-
-    if (hasRated()) {
-      toast.error('You have already rated this product');
-      return;
-    }
 
     if (rating === 0) {
       toast.error('Please select a rating');
@@ -66,84 +38,22 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
     }
 
     setIsSubmitting(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    const newRating: Rating = {
-      id: 'rating_' + Date.now(),
-      productId,
-      userId: user.id,
-      userName: user.name,
-      rating,
-      date: new Date().toISOString(),
-      verified: hasPurchased()
-    };
-
-    // Add to context
-    addRating(newRating);
-    
-    toast.success(
-      <div className="flex items-center space-x-2">
-        <Check className="w-5 h-5 text-green-600" />
-        <span>Rating submitted successfully!</span>
-      </div>
-    );
-
-    setRating(0);
-    setShowRatingForm(false);
-    setIsSubmitting(false);
-  };
-
-  const handleSubmitComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!user) {
-      toast.error('Please sign in to write a comment');
-      return;
+    try {
+      await addReview(productId, rating, comment.trim());
+      toast.success('Review submitted successfully!');
+      closeForm();
+      refreshProducts(); // The product cards show the average rating
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to submit your review');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    if (!comment.trim()) {
-      toast.error('Please write a comment');
-      return;
-    }
-
-    setIsSubmitting(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    const newComment: Comment = {
-      id: 'comment_' + Date.now(),
-      productId,
-      userId: user.id,
-      userName: user.name,
-      comment: comment.trim(),
-      date: new Date().toISOString(),
-      verified: hasPurchased()
-    };
-
-    // Add to context
-    addComment(newComment);
-    
-    toast.success(
-      <div className="flex items-center space-x-2">
-        <Check className="w-5 h-5 text-green-600" />
-        <span>Comment posted successfully!</span>
-      </div>
-    );
-
-    setComment('');
-    setShowCommentForm(false);
-    setIsSubmitting(false);
   };
-
-  const averageRating = ratings.length > 0
-    ? ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length
-    : 0;
 
   const ratingDistribution = [5, 4, 3, 2, 1].map(star => ({
     star,
-    count: ratings.filter(r => r.rating === star).length,
-    percentage: ratings.length > 0 
-      ? (ratings.filter(r => r.rating === star).length / ratings.length) * 100 
-      : 0
+    count: stats.ratingDistribution[star],
+    percentage: totalReviews > 0 ? (stats.ratingDistribution[star] / totalReviews) * 100 : 0
   }));
 
   return (
@@ -161,37 +71,27 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
             className="text-muted-foreground"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
-            {ratings.length} {ratings.length === 1 ? 'rating' : 'ratings'} • {comments.length} {comments.length === 1 ? 'comment' : 'comments'}
+            {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'}
           </p>
         </div>
 
         {/* Action Buttons */}
-        {user && (
+        {user?.accountType === 'user' && !reviews.some(review => review.isMine) && (
           <div className="flex items-center space-x-3">
-            {!hasRated() && (
               <button
                 onClick={() => setShowRatingForm(!showRatingForm)}
                 className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors flex items-center space-x-2"
                 style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
               >
                 <Star className="w-5 h-5" />
-                <span>Rate Product</span>
+                <span>Write a Review</span>
               </button>
-            )}
-            <button
-              onClick={() => setShowCommentForm(!showCommentForm)}
-              className="px-6 py-3 border-2 border-primary text-primary rounded-lg hover:bg-primary/10 transition-colors flex items-center space-x-2"
-              style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-            >
-              <MessageCircle className="w-5 h-5" />
-              <span>Add Comment</span>
-            </button>
           </div>
         )}
       </div>
 
       {/* Overall Rating Summary */}
-      {ratings.length > 0 && (
+      {totalReviews > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-8 border-b border-border">
           {/* Average Rating */}
           <div className="text-center md:text-left">
@@ -213,7 +113,7 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
               ))}
             </div>
             <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-              Based on {ratings.length} {ratings.length === 1 ? 'rating' : 'ratings'}
+              Based on {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'}
             </p>
           </div>
 
@@ -248,30 +148,22 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <form onSubmit={handleSubmitRating} className="bg-secondary/30 rounded-lg p-6 space-y-4">
+            <form onSubmit={handleSubmitReview} className="bg-secondary/30 rounded-lg p-6 space-y-4">
               <div className="flex items-center justify-between mb-2">
                 <h3 
                   className="text-xl text-foreground"
                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                 >
-                  Rate This Product
+                  Review This Product
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setShowRatingForm(false)}
+                  onClick={closeForm}
                   className="text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-
-              {!hasPurchased() && (
-                <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-3 text-sm text-orange-600">
-                  <p style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    💡 Your rating will be marked as unverified since this product hasn't been purchased yet.
-                  </p>
-                </div>
-              )}
 
               <div>
                 <label 
@@ -307,6 +199,24 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
                 </div>
               </div>
 
+              <div>
+                <label 
+                  className="block text-sm text-foreground mb-2"
+                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
+                >
+                  Your Comment (optional)
+                </label>
+                <textarea
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Share your thoughts about this product..."
+                  rows={5}
+                  className="w-full px-4 py-3 rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                  maxLength={5000}
+                />
+              </div>
+
               <div className="flex items-center space-x-3">
                 <button
                   type="submit"
@@ -322,96 +232,13 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
                   ) : (
                     <>
                       <Check className="w-5 h-5" />
-                      <span>Submit Rating</span>
+                      <span>Submit Review</span>
                     </>
                   )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowRatingForm(false);
-                    setRating(0);
-                  }}
-                  className="px-6 py-3 border-2 border-border text-foreground rounded-lg hover:bg-secondary transition-colors"
-                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Comment Form */}
-      <AnimatePresence>
-        {showCommentForm && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <form onSubmit={handleSubmitComment} className="bg-secondary/30 rounded-lg p-6 space-y-4">
-              <div className="flex items-center justify-between mb-2">
-                <h3 
-                  className="text-xl text-foreground"
-                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                >
-                  Write a Comment
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowCommentForm(false)}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div>
-                <label 
-                  className="block text-sm text-foreground mb-2"
-                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                >
-                  Your Comment *
-                </label>
-                <textarea
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Share your thoughts about this product..."
-                  rows={5}
-                  className="w-full px-4 py-3 rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                  required
-                />
-              </div>
-
-              <div className="flex items-center space-x-3">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
-                  style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                      <span>Posting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-5 h-5" />
-                      <span>Post Comment</span>
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCommentForm(false);
-                    setComment('');
-                  }}
+                  onClick={closeForm}
                   className="px-6 py-3 border-2 border-border text-foreground rounded-lg hover:bg-secondary transition-colors"
                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                 >
@@ -429,33 +256,30 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
           className="text-2xl text-foreground"
           style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
         >
-          Comments ({comments.length})
+          Reviews ({totalReviews})
         </h3>
         
-        {comments.length === 0 ? (
+        {reviews.length === 0 ? (
           <div className="text-center py-12">
             <MessageCircle className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
             <p 
               className="text-xl text-muted-foreground mb-2"
               style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
             >
-              No comments yet
+              No reviews yet
             </p>
             <p 
               className="text-sm text-muted-foreground"
               style={{ fontFamily: 'Cormorant Garamond, serif' }}
             >
-              Be the first to comment on this product!
+              Be the first to review this product!
             </p>
           </div>
         ) : (
-          comments.map((comment, index) => {
-            // Get this user's rating
-            const userRatingForComment = ratings.find(r => r.userId === comment.userId);
-            
+          reviews.map((review, index) => {
             return (
               <motion.div
-                key={comment.id}
+                key={review.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
@@ -468,35 +292,33 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
                         className="text-foreground font-medium"
                         style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                       >
-                        {comment.userName}
+                        {review.userName}
                       </span>
-                      {comment.verified && (
+                      {review.verified && (
                         <span className="px-2 py-0.5 bg-green-500/10 text-green-600 text-xs rounded-full flex items-center space-x-1">
                           <Check className="w-3 h-3" />
                           <span>Verified Purchase</span>
                         </span>
                       )}
                     </div>
-                    {userRatingForComment && (
-                      <div className="flex items-center space-x-1 mb-2">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-4 h-4 ${
-                              i < userRatingForComment.rating
-                                ? 'fill-yellow-400 text-yellow-400'
-                                : 'text-gray-300'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    )}
+                    <div className="flex items-center space-x-1 mb-2">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-4 h-4 ${
+                            i < review.rating
+                              ? 'fill-yellow-400 text-yellow-400'
+                              : 'text-gray-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </div>
                   <span 
                     className="text-sm text-muted-foreground"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
-                    {new Date(comment.date).toLocaleDateString('en-US', {
+                    {new Date(review.date).toLocaleDateString('en-US', {
                       year: 'numeric',
                       month: 'short',
                       day: 'numeric'
@@ -507,7 +329,7 @@ export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommen
                   className="text-foreground leading-relaxed"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 >
-                  {comment.comment}
+                  {review.comment}
                 </p>
               </motion.div>
             );

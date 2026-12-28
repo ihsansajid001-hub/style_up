@@ -4,7 +4,7 @@ import { MapPin, CreditCard, Check, ChevronLeft, Lock, Wallet, Smartphone, Dolla
 import { useAuth } from '../lib/auth-context';
 import { useCart } from '../lib/cart-context';
 import { toast } from 'sonner';
-import { addOrder, type OrderItem } from '../lib/data-store';
+import { calculatePricing } from '../lib/pricing';
 import { createOrder } from '../lib/order-api-service';
 import { 
   getAllPaymentMethods, 
@@ -54,6 +54,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<SavedPaymentMethod | null>(null);
   const [savedPaymentMethods, setSavedPaymentMethods] = useState<SavedPaymentMethod[]>([]);
   const [orderNumber, setOrderNumber] = useState('');
+  const [orderTotal, setOrderTotal] = useState(0);
   const [, setIsLoadingPaymentMethods] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState('card');
@@ -64,9 +65,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
     cvv: ''
   });
 
-  const shipping = total > 100 ? 0 : 15;
-  const tax = total * 0.08;
-  const finalTotal = total + shipping + tax;
+  const { shipping, tax, total: finalTotal } = calculatePricing(total);
 
   // Load addresses and payment methods on mount
   useEffect(() => {
@@ -209,15 +208,11 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
     setIsProcessing(true);
 
     try {
-      // Simulate payment processing
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
       // Prepare order data for backend API
       const orderData = {
         items: items.map(item => ({
           product_id: parseInt(item.id),
-          quantity: item.quantity,
-          price: item.price
+          quantity: item.quantity
         })),
         address_id: selectedAddress.address_id, // Use the address ID from database
         shipping_method: 'Standard Shipping'
@@ -270,41 +265,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
           }
         }
         
-        // Also save to local storage for backward compatibility
-        const orderItems: OrderItem[] = items.map(item => ({
-          productId: item.id.toString(),
-          productName: item.name,
-          productImage: item.image,
-          quantity: item.quantity,
-          price: item.price,
-          total: item.price * item.quantity
-        }));
-
-        const newOrder = {
-          id: String(orderId),
-          orderNumber: orderNumber,
-          date: new Date().toISOString(),
-          status: 'pending' as const,
-          paymentStatus: 'paid' as const,
-          items: orderItems,
-          subtotal: total,
-          shipping,
-          tax,
-          total: Number(response.data.total_amount),
-          shippingAddress: {
-            fullName: user.name,
-            phone: user.phone || '',
-            addressLine1: selectedAddress.address_line,
-            addressLine2: '',
-            city: selectedAddress.city,
-            state: selectedAddress.state,
-            zipCode: selectedAddress.postal_code,
-            country: selectedAddress.country
-          },
-          userId: user.id
-        };
-
-        addOrder(newOrder);
+        setOrderTotal(Number(response.data.total_amount));
         setOrderNumber(orderNumber);
         clearCart();
         setStep(3);
@@ -1084,7 +1045,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   className="text-muted-foreground mb-8"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 >
-                  Thank you for your purchase. Your order {orderNumber} has been received.
+                  Thank you for your purchase. Your order {orderNumber} of ${orderTotal.toFixed(2)} has been received.
                   You can follow it in your order history.
                 </p>
 

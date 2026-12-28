@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { API_URL } from '../../lib/config';
+import { serverDate } from '../../lib/dates';
 
 const API_BASE_URL = API_URL;
 
@@ -462,7 +463,7 @@ export function PendingApproval() {
                           <Calendar className="w-4 h-4" />
                           <span>Submitted:</span>
                         </span>
-                        <span className="text-foreground">{new Date(product.created_at).toLocaleDateString()}</span>
+                        <span className="text-foreground">{new Date(serverDate(product.created_at)).toLocaleDateString()}</span>
                       </div>
                     </div>
 
@@ -705,7 +706,7 @@ export function PendingApproval() {
                     <label className="text-sm text-muted-foreground">Submitted Date</label>
                     <div className="flex items-center space-x-2 text-foreground">
                       <Calendar className="w-4 h-4" />
-                      <span>{new Date(selectedProduct.created_at).toLocaleDateString()}</span>
+                      <span>{new Date(serverDate(selectedProduct.created_at)).toLocaleDateString()}</span>
                     </div>
                   </div>
                 </div>

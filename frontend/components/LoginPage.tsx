@@ -178,6 +178,10 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
               </label>
               <button
                 type="button"
+                onClick={() => {
+                  toast.info('Send us a message and we will help you get back into your account');
+                  onNavigate('contact');
+                }}
                 className="text-sm text-primary hover:text-primary/80 transition-colors"
                 style={{ fontFamily: 'Cormorant Garamond, serif' }}
               >
@@ -185,20 +189,22 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
               </button>
             </div>
 
-            {/* Demo Login Credentials */}
-            <div className="bg-secondary/50 rounded-lg p-4 text-sm space-y-2">
-              <p className="text-foreground font-semibold" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                Demo Login:
-              </p>
-              <div className="space-y-1">
-                <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                  <strong>Customer:</strong> customer@styleup.com | customer123
+            {/* Accounts from migrate.php --demo, only shown while developing */}
+            {import.meta.env.DEV && (
+              <div className="bg-secondary/50 rounded-lg p-4 text-sm space-y-2">
+                <p className="text-foreground font-semibold" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                  Demo Login:
                 </p>
-                <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                  <strong>Supplier:</strong> supplier@styleup.com | sup12345
-                </p>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    <strong>Customer:</strong> customer@demo.test | demo-password
+                  </p>
+                  <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    <strong>Supplier:</strong> fashion@demo.test | demo-password
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Submit Button */}
             <motion.button

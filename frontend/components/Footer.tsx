@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Instagram, Facebook, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAdminAuth } from '../lib/admin-auth-context';
+import { sendForm } from '../lib/contact-api-service';
 import { toast } from 'sonner';
 import { InfoModal } from './InfoModal';
 
@@ -16,11 +17,15 @@ export function Footer({ onNavigate }: FooterProps) {
   const [socialModalOpen, setSocialModalOpen] = useState(false);
   const [socialPlatform, setSocialPlatform] = useState('');
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle newsletter subscription
-    toast.success('Thank you for subscribing!');
-    setEmail('');
+    try {
+      await sendForm('/newsletter/subscribe.php', { email });
+      toast.success('Thank you for subscribing!');
+      setEmail('');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to subscribe');
+    }
   };
 
   const handleNavClick = (page: string) => {
@@ -42,9 +47,9 @@ export function Footer({ onNavigate }: FooterProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-4 mb-12">
           {/* Newsletter Subscription - Left side, compact */}
           <div className="space-y-3 lg:col-span-3">
-            <h3 className="text-foreground font-semibold text-lg" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Subscribe to get 10% OFF</h3>
+            <h3 className="text-foreground font-semibold text-lg" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Stay Up To Date</h3>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              Subscribe for store updates and discounts.
+              Subscribe for store updates.
             </p>
             <form onSubmit={handleSubscribe} className="relative pt-1">
               <input
@@ -141,19 +146,19 @@ export function Footer({ onNavigate }: FooterProps) {
             <h4 className="mb-4 text-foreground font-bold text-base" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Customer Care</h4>
             <ul className="space-y-2.5">
               <li>
-                <a href="#" className="text-muted-foreground hover:text-primary transition-colors group relative inline-block text-sm">
+                <a href="#" onClick={(e) => handleSocialClick(e, 'Terms & Conditions')} className="text-muted-foreground hover:text-primary transition-colors group relative inline-block text-sm">
                   Terms & Conditions
                   <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
                 </a>
               </li>
               <li>
-                <a href="#" className="text-muted-foreground hover:text-primary transition-colors group relative inline-block text-sm">
+                <a href="/contact#faq" onClick={(e) => { e.preventDefault(); onNavigate?.('contact#faq'); }} className="text-muted-foreground hover:text-primary transition-colors group relative inline-block text-sm">
                   Shipping & Returns
                   <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
                 </a>
               </li>
               <li>
-                <a href="#" className="text-muted-foreground hover:text-primary transition-colors group relative inline-block text-sm">
+                <a href="/contact#faq" onClick={(e) => { e.preventDefault(); onNavigate?.('contact#faq'); }} className="text-muted-foreground hover:text-primary transition-colors group relative inline-block text-sm">
                   FAQ
                   <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
                 </a>
@@ -247,8 +252,8 @@ export function Footer({ onNavigate }: FooterProps) {
       <InfoModal
         isOpen={socialModalOpen}
         onClose={() => setSocialModalOpen(false)}
-        title={`${socialPlatform} - Coming Soon!`}
-        message="We're working on our social media presence. Stay tuned!"
+        title={socialPlatform}
+        message={`This is a demo store, so there is no ${socialPlatform} page yet.`}
       />
     </footer>
   );

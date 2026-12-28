@@ -70,6 +70,9 @@ export function AboutPage() {
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
             Discover the story behind our passion for elegance and quality
           </p>
+          <p className="inline-block px-4 py-2 rounded-full bg-primary/10 text-primary text-sm" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+            Demo content: the founder, story, figures and quotes on this page are examples.
+          </p>
         </motion.div>
 
         {/* Owner Introduction Section */}
@@ -280,7 +283,7 @@ export function AboutPage() {
               Our Impact
             </h2>
             <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-              Numbers that tell our story
+              Example figures, not real results
             </p>
           </motion.div>
           
@@ -314,7 +317,7 @@ export function AboutPage() {
           >
             <h2 className="text-4xl text-foreground mb-4" style={{ fontFamily: 'Cormorant Garamond, serif' }}>What Our Customers Say</h2>
             <p className="text-muted-foreground max-w-2xl mx-auto" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-              Real feedback from our valued customers
+              Example quotes, not real customers
             </p>
           </motion.div>
 

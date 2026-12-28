@@ -1,252 +1,92 @@
-/**
- * REAL-TIME NOTIFICATION SERVICE
- * Only creates notifications when REAL events happen
- * Works with localStorage now, ready for database
- */
+import { useState, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
+import { API_URL } from './config';
+import { serverDate } from './dates';
 
 export interface Notification {
   id: string;
-  recipientId: string; // User/Supplier/Admin ID
-  recipientType: 'user' | 'supplier' | 'admin';
   type: 'order' | 'product' | 'user' | 'supplier' | 'system' | 'offer' | 'warning';
   title: string;
   message: string;
   timestamp: string;
   read: boolean;
-  actionUrl?: string;
-  metadata?: any;
 }
 
-const STORAGE_KEY = 'styleup_notifications';
+type Recipient = 'user' | 'admin';
 
-// Get all notifications for a specific recipient
-export function getNotifications(recipientId: string, recipientType: 'user' | 'supplier' | 'admin'): Notification[] {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  const allNotifications: Notification[] = stored ? JSON.parse(stored) : [];
-  
-  return allNotifications
-    .filter(n => n.recipientId === recipientId && n.recipientType === recipientType)
-    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-}
+const REFRESH_EVERY = 60 * 1000;
 
-// Get unread count
-export function getUnreadCount(recipientId: string, recipientType: 'user' | 'supplier' | 'admin'): number {
-  const notifications = getNotifications(recipientId, recipientType);
-  return notifications.filter(n => !n.read).length;
-}
+const ENDPOINTS = {
+  user: { list: '/notifications/get-user-notifications.php', markAll: '/notifications/mark-all-as-read.php', mark: '/notifications/mark-as-read.php', method: 'POST' },
+  admin: { list: '/admin/notifications/get-all.php', markAll: '/admin/notifications/mark-as-read.php', mark: '/admin/notifications/mark-as-read.php', method: 'PUT' },
+};
 
-// Create a new notification
-export function createNotification(notification: Omit<Notification, 'id' | 'timestamp' | 'read'>): Notification {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  const allNotifications: Notification[] = stored ? JSON.parse(stored) : [];
-  
-  const newNotification: Notification = {
-    ...notification,
-    id: `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    read: false
+export function toNotification(row: any): Notification {
+  const kind: string = row.notification_type;
+  const type = /REJECTED|DELETED/.test(kind) ? 'warning'
+    : /ORDER|TRACKING/.test(kind) ? 'order'
+    : /PRODUCT/.test(kind) ? 'product'
+    : /SUPPLIER/.test(kind) ? 'supplier'
+    : /USER/.test(kind) ? 'user'
+    : 'system';
+  return {
+    id: String(row.notification_id),
+    type,
+    // Older notifications have no title, NEW_USER_REGISTRATION becomes New user registration
+    title: row.title || kind.charAt(0) + kind.slice(1).toLowerCase().replace(/_/g, ' '),
+    message: row.message,
+    timestamp: serverDate(row.created_at),
+    read: Number(row.is_read) === 1,
   };
-  
-  allNotifications.push(newNotification);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(allNotifications));
-  
-  // Trigger real-time event
-  window.dispatchEvent(new CustomEvent('newNotification', { 
-    detail: newNotification 
-  }));
-  
-  return newNotification;
 }
 
-// Mark notification as read
-export function markAsRead(notificationId: string): void {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) return;
-  
-  const allNotifications: Notification[] = JSON.parse(stored);
-  const updated = allNotifications.map(n => 
-    n.id === notificationId ? { ...n, read: true } : n
-  );
-  
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  
-  // Trigger update event
-  window.dispatchEvent(new Event('notificationsUpdated'));
-}
-
-// Mark all as read for a user
-export function markAllAsRead(recipientId: string, recipientType: 'user' | 'supplier' | 'admin'): void {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) return;
-  
-  const allNotifications: Notification[] = JSON.parse(stored);
-  const updated = allNotifications.map(n => 
-    (n.recipientId === recipientId && n.recipientType === recipientType) 
-      ? { ...n, read: true } 
-      : n
-  );
-  
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  
-  // Trigger update event
-  window.dispatchEvent(new Event('notificationsUpdated'));
-}
-
-// Delete notification
-export function deleteNotification(notificationId: string): void {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) return;
-  
-  const allNotifications: Notification[] = JSON.parse(stored);
-  const filtered = allNotifications.filter(n => n.id !== notificationId);
-  
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-  
-  // Trigger update event
-  window.dispatchEvent(new Event('notificationsUpdated'));
-}
-
-// Clear all notifications for a user
-export function clearAllNotifications(recipientId: string, recipientType: 'user' | 'supplier' | 'admin'): void {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) return;
-  
-  const allNotifications: Notification[] = JSON.parse(stored);
-  const filtered = allNotifications.filter(n => 
-    !(n.recipientId === recipientId && n.recipientType === recipientType)
-  );
-  
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-  
-  // Trigger update event
-  window.dispatchEvent(new Event('notificationsUpdated'));
-}
-
-// ============================================
-// NOTIFICATION TRIGGERS (Called by real events)
-// ============================================
-
-// When user places order
-export function notifyOrderPlaced(userId: string, orderId: string, total: number): void {
-  // Notify user
-  createNotification({
-    recipientId: userId,
-    recipientType: 'user',
-    type: 'order',
-    title: 'Order Placed Successfully',
-    message: `Your order #${orderId} for $${total.toFixed(2)} has been placed and is being processed.`,
-    actionUrl: `/orders/${orderId}`,
-    metadata: { orderId, total }
+async function request(recipient: Recipient, endpoint: string, method = 'GET', body?: object) {
+  const { token } = JSON.parse(localStorage.getItem(`styleup_${recipient}_auth`) || '{}');
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    ...(body && { body: JSON.stringify(body) }),
   });
-  
-  // Notify all admins
-  notifyAllAdmins({
-    type: 'order',
-    title: 'New Order Received',
-    message: `New order #${orderId} for $${total.toFixed(2)} received.`,
-    actionUrl: `/orders/${orderId}`,
-    metadata: { orderId, total }
-  });
+  const data = await response.json();
+  if (!data.success) throw new Error(data.message || 'Failed to load notifications');
+  return data.data;
 }
 
-// When order status changes
-export function notifyOrderStatusChange(userId: string, orderId: string, newStatus: string): void {
-  createNotification({
-    recipientId: userId,
-    recipientType: 'user',
-    type: 'order',
-    title: 'Order Status Updated',
-    message: `Your order #${orderId} is now ${newStatus}.`,
-    actionUrl: `/orders/${orderId}`,
-    metadata: { orderId, status: newStatus }
-  });
-}
+// Notifications of the signed-in customer or admin, recipientId is empty when nobody is signed in
+export function useNotifications(recipient: Recipient, recipientId?: string) {
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
-// When new product added
-export function notifyProductAdded(supplierId: string, productName: string): void {
-  // Notify all admins
-  notifyAllAdmins({
-    type: 'product',
-    title: 'New Product Added',
-    message: `Supplier added new product: ${productName}`,
-    metadata: { supplierId, productName }
-  });
-}
+  const load = useCallback(async () => {
+    if (!recipientId) {
+      setNotifications([]);
+      return;
+    }
+    const data = await request(recipient, ENDPOINTS[recipient].list);
+    setNotifications(data.notifications.map(toNotification));
+  }, [recipient, recipientId]);
 
-// When new user registers
-export function notifyUserRegistered(userName: string, accountType: 'user' | 'supplier'): void {
-  notifyAllAdmins({
-    type: 'user',
-    title: `New ${accountType === 'supplier' ? 'Supplier' : 'Customer'} Registered`,
-    message: `${userName} just registered as a ${accountType}.`,
-    metadata: { userName, accountType }
-  });
-}
+  useEffect(() => {
+    const refresh = () => load().catch(error => console.error('Failed to load notifications:', error));
+    refresh();
+    const timer = setInterval(refresh, REFRESH_EVERY);
+    return () => clearInterval(timer);
+  }, [load]);
 
-// Admin sends message to user
-export function notifyUserMessage(userId: string, title: string, message: string): void {
-  createNotification({
-    recipientId: userId,
-    recipientType: 'user',
-    type: 'system',
-    title,
-    message,
-    metadata: { from: 'admin' }
-  });
-}
+  const change = async (endpoint: string, method: string, body?: object) => {
+    try {
+      await request(recipient, endpoint, method, body);
+      await load();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update notifications');
+    }
+  };
 
-// Admin sends message to supplier
-export function notifySupplierMessage(supplierId: string, title: string, message: string): void {
-  createNotification({
-    recipientId: supplierId,
-    recipientType: 'supplier',
-    type: 'system',
-    title,
-    message,
-    metadata: { from: 'admin' }
-  });
-}
-
-// Admin sends warning to supplier
-export function notifySupplierWarning(supplierId: string, reason: string): void {
-  createNotification({
-    recipientId: supplierId,
-    recipientType: 'supplier',
-    type: 'warning',
-    title: '⚠️ Warning from Admin',
-    message: reason,
-    metadata: { from: 'admin', severity: 'warning' }
-  });
-}
-
-// Send offer notification to all users
-export function notifyAllUsers(title: string, message: string): void {
-  const storedUsers = localStorage.getItem('styleup_users');
-  if (!storedUsers) return;
-  
-  const users = JSON.parse(storedUsers);
-  const customerUsers = users.filter((u: any) => u.accountType === 'user');
-  
-  customerUsers.forEach((user: any) => {
-    createNotification({
-      recipientId: user.id,
-      recipientType: 'user',
-      type: 'offer',
-      title,
-      message,
-      metadata: { from: 'admin', broadcast: true }
-    });
-  });
-}
-
-// Helper: Notify all admins
-function notifyAllAdmins(notification: Omit<Notification, 'id' | 'timestamp' | 'read' | 'recipientId' | 'recipientType'>): void {
-  // For now, use a default admin ID. When you connect to database, loop through all admin IDs
-  const adminId = 'admin_1';
-  
-  createNotification({
-    ...notification,
-    recipientId: adminId,
-    recipientType: 'admin'
-  });
+  const { mark, markAll, method } = ENDPOINTS[recipient];
+  return {
+    notifications,
+    unreadCount: notifications.filter(notification => !notification.read).length,
+    markAsRead: (id: string) => change(mark, method, { notification_id: id }),
+    markAllAsRead: () => change(markAll, method, {}),
+    deleteNotification: (id: string) => change('/notifications/delete.php', 'DELETE', { notification_id: id }),
+  };
 }

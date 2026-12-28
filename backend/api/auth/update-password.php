@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/ActivityLogger.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);
@@ -42,6 +43,8 @@ try {
         'password' => password_hash($new, PASSWORD_DEFAULT),
         'user_id' => $userData['user_id']
     ]);
+    
+    (new ActivityLogger())->logUserActivity($userData['user_id'], 'PASSWORD_CHANGED', 'Password changed');
     
     Response::success(null, 'Password updated successfully');
     

@@ -1,48 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { Bell, X, Check, Trash2, Package, ShoppingBag, AlertCircle, Gift } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  getNotifications, 
-  getUnreadCount, 
-  markAsRead, 
-  markAllAsRead, 
-  deleteNotification,
-  Notification 
-} from '../lib/notification-service';
+import { useNotifications, type Notification } from '../lib/notification-service';
 import { useAuth } from '../lib/auth-context';
-import { useAdminAuth } from '../lib/admin-auth-context';
 
 export function NotificationButton() {
   const { user } = useAuth();
-  const { admin } = useAdminAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications('user', user?.id);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Determine if admin or regular user
-  const currentUser = admin || user;
-  const userType = admin ? 'admin' : (user?.accountType || 'user');
-  const userId = currentUser?.id || '';
-
-  // Load notifications
-  useEffect(() => {
-    if (!currentUser) return;
-    
-    loadNotifications();
-
-    // Listen for real-time updates
-    const handleNewNotification = () => loadNotifications();
-    const handleNotificationsUpdated = () => loadNotifications();
-
-    window.addEventListener('newNotification', handleNewNotification);
-    window.addEventListener('notificationsUpdated', handleNotificationsUpdated);
-
-    return () => {
-      window.removeEventListener('newNotification', handleNewNotification);
-      window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
-    };
-  }, [userId, userType]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -60,30 +26,6 @@ export function NotificationButton() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
-
-  const loadNotifications = () => {
-    if (!currentUser) return;
-    const notifs = getNotifications(currentUser.id, userType);
-    const unread = getUnreadCount(currentUser.id, userType);
-    setNotifications(notifs);
-    setUnreadCount(unread);
-  };
-
-  const handleMarkAsRead = (notificationId: string) => {
-    markAsRead(notificationId);
-    loadNotifications();
-  };
-
-  const handleMarkAllAsRead = () => {
-    if (!currentUser) return;
-    markAllAsRead(currentUser.id, userType);
-    loadNotifications();
-  };
-
-  const handleDelete = (notificationId: string) => {
-    deleteNotification(notificationId);
-    loadNotifications();
-  };
 
   const getNotificationIcon = (type: Notification['type']) => {
     switch (type) {
@@ -159,7 +101,7 @@ export function NotificationButton() {
               <div className="flex items-center space-x-2">
                 {unreadCount > 0 && (
                   <button
-                    onClick={handleMarkAllAsRead}
+                    onClick={markAllAsRead}
                     className="text-xs text-primary hover:text-primary/80 transition-colors"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
@@ -244,7 +186,7 @@ export function NotificationButton() {
                             <div className="flex items-center space-x-2">
                               {!notification.read && (
                                 <button
-                                  onClick={() => handleMarkAsRead(notification.id)}
+                                  onClick={() => markAsRead(notification.id)}
                                   className="text-primary hover:text-primary/80 transition-colors"
                                   title="Mark as read"
                                 >
@@ -252,7 +194,7 @@ export function NotificationButton() {
                                 </button>
                               )}
                               <button
-                                onClick={() => handleDelete(notification.id)}
+                                onClick={() => deleteNotification(notification.id)}
                                 className="text-muted-foreground hover:text-red-500 transition-colors"
                                 title="Delete"
                               >

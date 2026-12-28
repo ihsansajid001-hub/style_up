@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { User, Mail, Phone, MapPin, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, CreditCard, MapPinned } from 'lucide-react';
+import { User, Mail, Phone, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, CreditCard, MapPinned } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useWishlist } from '../lib/wishlist-context';
+import { getCustomerOrders } from '../lib/order-api-service';
 import { toast } from 'sonner';
 import { SavedPaymentMethodsPage } from './SavedPaymentMethodsPage';
 import { SavedAddressesPage } from './SavedAddressesPage';
@@ -20,12 +21,16 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
   const [profileData, setProfileData] = useState({
     name: user?.name || '',
     email: user?.email || '',
-    phone: user?.phone || '',
-    address: user?.address || '',
-    city: user?.city || '',
-    country: user?.country || '',
-    zipCode: user?.zipCode || ''
+    phone: user?.phone || ''
   });
+  const [orderStatuses, setOrderStatuses] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    getCustomerOrders()
+      .then(response => setOrderStatuses(response.data.map((order: any) => order.status)))
+      .catch(error => console.error('Failed to load orders:', error));
+  }, [user?.id]);
 
   // Redirect to home if not authenticated (after logout)
   if (!isAuthenticated || !user) {
@@ -63,10 +68,10 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
 
   // Stats
   const stats = {
-    totalOrders: 0,
-    pendingOrders: 0,
+    totalOrders: orderStatuses.length,
+    pendingOrders: orderStatuses.filter(status => status === 'PENDING').length,
     wishlistItems: wishlistItems.length,
-    rewardPoints: 0
+    deliveredOrders: orderStatuses.filter(status => status === 'DELIVERED').length
   };
 
   return (
@@ -276,7 +281,7 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                     className="text-sm text-muted-foreground"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
-                    Products Available
+                    Wishlist Items
                   </p>
                 </motion.div>
 
@@ -295,13 +300,13 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                     className="text-2xl font-bold text-foreground mb-1"
                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                   >
-                    {stats.rewardPoints}
+                    {stats.deliveredOrders}
                   </h3>
                   <p 
                     className="text-sm text-muted-foreground"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
-                    Reward Points
+                    Delivered Orders
                   </p>
                 </motion.div>
               </div>
@@ -432,8 +437,8 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                         type="email"
                         name="email"
                         value={profileData.email}
-                        onChange={handleProfileChange}
-                        disabled={!isEditing}
+                        disabled
+                        title="Your email is your login name and cannot be changed"
                         className="w-full pl-12 pr-4 py-3 rounded-lg bg-input-background border border-border text-foreground disabled:opacity-50"
                         style={{ fontFamily: 'Cormorant Garamond, serif' }}
                       />
@@ -453,27 +458,6 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                         type="tel"
                         name="phone"
                         value={profileData.phone}
-                        onChange={handleProfileChange}
-                        disabled={!isEditing}
-                        className="w-full pl-12 pr-4 py-3 rounded-lg bg-input-background border border-border text-foreground disabled:opacity-50"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label 
-                      className="block text-sm text-foreground mb-2"
-                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                    >
-                      Address
-                    </label>
-                    <div className="relative">
-                      <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                      <input
-                        type="text"
-                        name="address"
-                        value={profileData.address}
                         onChange={handleProfileChange}
                         disabled={!isEditing}
                         className="w-full pl-12 pr-4 py-3 rounded-lg bg-input-background border border-border text-foreground disabled:opacity-50"

@@ -187,7 +187,7 @@ export function ProductDetailModal({ product, onClose, onNavigate }: ProductDeta
                     />
                   ))}
                   <span className="text-sm text-muted-foreground ml-2">
-                    ({product.rating})
+                    {product.reviewCount ? `${product.rating} (${product.reviewCount})` : 'No reviews yet'}
                   </span>
                 </div>
               </div>

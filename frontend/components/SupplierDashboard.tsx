@@ -1,5 +1,5 @@
-import { getProducts, saveProducts, getSuppliers, type Product, type Order } from '../lib/data-store';
-import { getSupplierProducts, getSupplierOrders } from '../lib/supplier-api-service';
+import type { Product, Order } from '../lib/data-store';
+import { getSupplierProducts, getSupplierOrders, createSupplierProduct, updateSupplierProduct, deleteSupplierProduct } from '../lib/supplier-api-service';
 import { toOrder } from '../lib/order-mapper';
 import { productSyncService } from '../lib/product-sync-service';
 import { useState, useEffect } from 'react';
@@ -31,6 +31,7 @@ import { AddProductModal } from './AddProductModal';
 import { SupplierOrderManagement } from './supplier/SupplierOrderManagement';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart as ReBarChart, Bar } from 'recharts';
 import { API_URL } from '../lib/config';
+import { serverDate } from '../lib/dates';
 
 interface SupplierDashboardProps {
   onNavigate: (page: string) => void;
@@ -99,28 +100,23 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     
     // Subscribe to product sync events
     const unsubscribeCreated = productSyncService.on('product-created', () => {
-      console.log('🔄 Product created - refreshing supplier view');
       loadData();
     });
     
     const unsubscribeUpdated = productSyncService.on('product-updated', () => {
-      console.log('🔄 Product updated - refreshing supplier view');
       loadData();
     });
     
     const unsubscribeDeleted = productSyncService.on('product-deleted', () => {
-      console.log('🔄 Product deleted - refreshing supplier view');
       loadData();
     });
     
     const unsubscribeApproved = productSyncService.on('product-approved', () => {
-      console.log('🔄 Product approved - refreshing supplier view');
       loadData();
       toast.success('One of your products was approved!');
     });
     
     const unsubscribeRejected = productSyncService.on('product-rejected', () => {
-      console.log('🔄 Product rejected - refreshing supplier view');
       loadData();
       toast.error('One of your products was rejected');
     });
@@ -139,7 +135,12 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     try {
       // Load products from real API
       const supplierProducts = await getSupplierProducts();
-      setProducts(supplierProducts);
+      setProducts(supplierProducts.map((product: any) => ({
+        ...product,
+        category: product.category || 'No category',
+        availableColors: product.color?.split(', ') || [],
+        availableSizes: product.size?.split(', ') || []
+      })));
       
       // Load orders, the backend only returns this supplier's items
       const supplierOrders = await getSupplierOrders();
@@ -213,48 +214,38 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     onNavigate('home');
   };
 
-  const handleAddProduct = (productData: any) => {
-    const allProducts = getProducts();
-    
-    // Generate a unique numeric ID
-    const maxId = allProducts.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0);
-    const newProduct = {
-      ...productData,
-      id: maxId + 1,
-      price: parseFloat(productData.price),
-      stock: parseInt(productData.stock, 10),
-      rating: 0,
-      supplierId: user?.id,
-      supplier: user?.name || 'Unknown Supplier',
-      availableColors: productData.availableColors || [],
-      availableSizes: productData.availableSizes || []
-    };
-    
-    saveProducts([...allProducts, newProduct]);
-    loadData();
-    setShowAddProduct(false);
-    toast.success('Product added successfully!');
+  // The list reloads by itself through productSyncService after each change
+  const handleAddProduct = async ({ image: _image, ...productData }: any) => {
+    try {
+      await createSupplierProduct(productData); // images already includes the main image
+      toast.success('Product submitted, an admin will review it');
+      return true;
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to add product');
+      return false;
+    }
   };
 
-  const handleUpdateProduct = (productData: Product) => {
-    const allProducts = getProducts();
-    const updated = allProducts.map(p => 
-      p.id === productData.id ? { ...productData, supplier: user?.name || 'Unknown Supplier' } : p
-    );
-    saveProducts(updated);
-    loadData();
-    setEditingProduct(null);
-    toast.success('Product updated successfully!');
+  const handleUpdateProduct = async ({ id, image: _image, ...productData }: any) => {
+    try {
+      await updateSupplierProduct(id, productData);
+      toast.success('Product updated successfully!');
+      return true;
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update product');
+      return false;
+    }
   };
 
-  const handleDeleteProduct = (productId: string) => {
+  const handleDeleteProduct = async (productId: string) => {
     if (!confirm('Are you sure you want to delete this product?')) return;
-    
-    const allProducts = getProducts();
-    const filtered = allProducts.filter(p => p.id !== productId);
-    saveProducts(filtered);
-    loadData();
-    toast.success('Product deleted successfully!');
+
+    try {
+      await deleteSupplierProduct(productId);
+      toast.success('Product deleted successfully!');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to delete product');
+    }
   };
 
   // Calculate stats from real data
@@ -266,13 +257,11 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     totalSales: products.reduce((sum, p) => sum + (p.sales || 0), 0)
   };
 
-  // Get supplier profile info from data-store (syncs with admin)
-  const supplierProfile = getSuppliers().find(s => s.email === user?.email);
-
   // Calculate monthly revenue data
   const getMonthlyRevenue = () => {
+    const currentYear = new Date().getFullYear();
     const monthlyData = Array(12).fill(0).map((_, i) => {
-      const month = new Date(2025, i, 1);
+      const month = new Date(currentYear, i, 1);
       return {
         month: month.toLocaleString('default', { month: 'short' }),
         revenue: 0,
@@ -282,6 +271,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
 
     paidOrders.forEach(order => {
       const orderDate = new Date(order.date);
+      if (orderDate.getFullYear() !== currentYear) return;
       const monthIndex = orderDate.getMonth();
       
       if (monthlyData[monthIndex]) {
@@ -612,7 +602,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                                 <p className="font-medium text-foreground text-sm">{notification.title}</p>
                                 <p className="text-xs text-muted-foreground mt-0.5 truncate">{notification.message}</p>
                                 <p className="text-xs text-muted-foreground mt-1">
-                                  {new Date(notification.timestamp).toLocaleString()}
+                                  {new Date(serverDate(notification.timestamp)).toLocaleString()}
                                 </p>
                               </div>
                               {!notification.read && (
@@ -709,49 +699,6 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                   </p>
                 </motion.div>
               </div>
-
-              {/* Supplier Profile Info - Synced with Admin Dashboard */}
-              {supplierProfile && (
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 }}
-                  className="bg-card rounded-xl p-6 border border-border"
-                >
-                  <h3 
-                    className="text-xl text-foreground mb-4 flex items-center justify-between"
-                    style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                  >
-                    <span>Your Supplier Profile</span>
-                    <span className="text-xs px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-                      Synced with Admin
-                    </span>
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="p-4 rounded-lg bg-secondary/30">
-                      <p className="text-sm text-muted-foreground mb-1">Products Supplied</p>
-                      <p className="text-2xl font-semibold text-foreground">{supplierProfile.productsSupplied}</p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-secondary/30">
-                      <p className="text-sm text-muted-foreground mb-1">Total Revenue</p>
-                      <p className="text-2xl font-semibold text-foreground">${supplierProfile.totalRevenue.toLocaleString()}</p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-secondary/30">
-                      <p className="text-sm text-muted-foreground mb-1">Rating</p>
-                      <p className="text-2xl font-semibold text-foreground">{supplierProfile.rating.toFixed(1)} ⭐</p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-secondary/30">
-                      <p className="text-sm text-muted-foreground mb-1">Member Since</p>
-                      <p className="text-lg font-semibold text-foreground">{supplierProfile.joinDate}</p>
-                    </div>
-                  </div>
-                  <div className="mt-4 p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                    <p className="text-sm text-blue-600">
-                      <strong>Info:</strong> These stats are automatically synced with the admin dashboard and update in real-time as you add products and receive orders.
-                    </p>
-                  </div>
-                </motion.div>
-              )}
 
               {/* Recent Orders */}
               <div className="bg-card rounded-xl p-6 border border-border">
@@ -901,6 +848,11 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                                 )}
                                 <span className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                                   {product.name}
+                                  {product.approval_status && product.approval_status !== 'APPROVED' && (
+                                    <span className="ml-2 px-2 py-0.5 rounded-full text-xs bg-yellow-500/10 text-yellow-600">
+                                      {product.approval_status === 'PENDING' ? 'Waiting for approval' : 'Rejected'}
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                             </td>
@@ -1201,7 +1153,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
               </div>
               <p className="text-muted-foreground mb-4">{selectedNotification.message}</p>
               <p className="text-xs text-muted-foreground">
-                {new Date(selectedNotification.timestamp).toLocaleString()}
+                {new Date(serverDate(selectedNotification.timestamp)).toLocaleString()}
               </p>
             </motion.div>
           </div>

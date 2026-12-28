@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/ActivityLogger.class.php';
 require_once __DIR__ . '/../../includes/OrderService.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -22,6 +23,8 @@ try {
     
     $input = json_decode(file_get_contents('php://input'), true);
     $order = OrderService::place(Database::getInstance()->getConnection(), $userData['user_id'], is_array($input) ? $input : []);
+    
+    (new ActivityLogger())->logOrderAction($userData['user_id'], 'customer', 'placed', $order['order_number'], $order['order_id']);
     
     // total_amount is the name the order lists use
     Response::success($order + ['total_amount' => $order['total']], 'Order placed successfully');

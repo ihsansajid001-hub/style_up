@@ -7,7 +7,7 @@ import { API_URL } from '../lib/config';
 interface AddProductModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (product: any) => void;
+  onSave: (product: any) => void | Promise<void | boolean>; // false keeps the form open
   existingProduct?: any;
 }
 
@@ -74,18 +74,16 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
                         existingProduct.category?.category_id || 
                         '';
       
-      console.log('Editing product:', existingProduct);
-      console.log('Category ID found:', categoryId);
-      
       setFormData({
         name: existingProduct.name || '',
         category_id: String(categoryId),
-        price: String(existingProduct.price || ''),
-        stock: String(existingProduct.stock || existingProduct.quantity || ''),
+        // The form shows the price before the discount
+        price: String(existingProduct.original_price || existingProduct.price || ''),
+        stock: String(existingProduct.stock ?? existingProduct.quantity ?? ''),
         description: existingProduct.description || '',
-        status: existingProduct.status || 'active',
-        hasDiscount: existingProduct.hasDiscount || false,
-        discountPercentage: String(existingProduct.discountPercentage || '')
+        status: (existingProduct.status || 'active').toLowerCase().replace(/_/g, '-'),
+        hasDiscount: Number(existingProduct.discount_percentage) > 0,
+        discountPercentage: String(existingProduct.discount_percentage || '')
       });
       // Handle multiple images or single image
       const existingImages = existingProduct.images || 
@@ -148,7 +146,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     // More lenient validation for editing
@@ -170,15 +168,14 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
     // Check if category_id exists and is not empty string
     if (!formData.category_id || formData.category_id === '' || formData.category_id === '0') {
       toast.error('Category is required');
-      console.log('Category validation failed:', formData.category_id);
       return;
     }
 
     // Validate discount percentage if discount is enabled
     if (formData.hasDiscount) {
       const discount = parseFloat(formData.discountPercentage);
-      if (isNaN(discount) || discount <= 0 || discount > 100) {
-        toast.error('Please enter a valid discount percentage (1-100)');
+      if (isNaN(discount) || discount <= 0 || discount >= 100) {
+        toast.error('Please enter a valid discount percentage (1-99)');
         return;
       }
     }
@@ -195,9 +192,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
       discountPercentage: formData.hasDiscount ? parseFloat(formData.discountPercentage) : null
     };
 
-    console.log('Saving product data:', productData);
-    onSave(productData);
-    onClose();
+    if ((await onSave(productData)) !== false) onClose();
   };
 
   return (

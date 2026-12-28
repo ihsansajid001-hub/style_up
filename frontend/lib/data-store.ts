@@ -35,6 +35,7 @@ export interface Product {
   rating?: number;
   supplier?: string;
   supplierId?: string;
+  approval_status?: 'PENDING' | 'APPROVED' | 'REJECTED';
   approved?: boolean; // Admin approval status - defaults to false
   createdAt: string;
 }

@@ -1,6 +1,4 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
-import { logActivity } from './activity-logger';
-import { notifyUserRegistered } from './notification-service';
 import { API_URL } from './config';
 
 export interface User {
@@ -58,7 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string): Promise<{ success: boolean; error?: string; user?: User }> => {
     try {
-      console.log('🔵 SignIn attempt:', email);
       
       // Call the real backend API
       const response = await fetch(`${API_URL}/auth/login.php`, {
@@ -88,7 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           status: userData.status?.toLowerCase() as 'active' | 'inactive',
           createdAt: userData.created_at || new Date().toISOString(),
           approvalStatus: userData.approval_status, // For suppliers
-          supplierId: userData.supplier_id?.toString() // For suppliers
+          supplierId: userData.supplier_id?.toString(), // For suppliers
+          avatar: userData.profile_picture || undefined
         };
 
         setUser(user);
@@ -101,20 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 days
         }));
 
-        // Log the login activity
-        logActivity({
-          userId: user.id,
-          userName: user.name,
-          userEmail: user.email,
-          accountType: user.accountType,
-          action: 'login',
-          details: `Successful login from ${navigator.userAgent.substring(0, 50)}...`
-        });
-
-        console.log('✅ Login successful:', user.name);
         return { success: true, user };
       } else {
-        console.log('❌ Login failed:', data.message);
         return { success: false, error: data.message || 'Invalid credentials' };
       }
     } catch (error) {
@@ -125,7 +111,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, name: string, accountType: 'user' | 'supplier'): Promise<{ success: boolean; error?: string }> => {
     try {
-      console.log('🔵 SignUp attempt:', email, accountType);
       
       // Split name into first and last name
       const nameParts = name.trim().split(' ');
@@ -185,23 +170,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 days
         }));
 
-        // Log the registration activity
-        logActivity({
-          userId: user.id,
-          userName: user.name,
-          userEmail: user.email,
-          accountType: user.accountType,
-          action: 'register',
-          details: `New ${accountType} account created`
-        });
-
-        // Notify admins about new registration
-        notifyUserRegistered(user.name, accountType);
-
-        console.log('✅ Registration successful:', user.name);
         return { success: true };
       } else {
-        console.log('❌ Registration failed:', data.message);
         return { success: false, error: data.message || 'Registration failed' };
       }
     } catch (error) {
@@ -211,16 +181,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = () => {
-    if (user) {
-      // Log the logout activity
-      logActivity({
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        accountType: user.accountType,
-        action: 'logout',
-        details: 'User logged out'
-      });
+    if (token) {
+      // Only for the activity log, the sign out does not wait for it
+      fetch(`${API_URL}/auth/logout.php`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
     }
     setUser(null);
     setToken(null);
@@ -248,30 +211,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify(updates),
+        // Email is the login name and addresses have their own page
+        body: JSON.stringify({ name: updates.name, phone: updates.phone, avatar: updates.avatar }),
       });
 
       const data = await response.json();
 
       if (data.success) {
         // Update local user state
-        const updatedUser = { ...user, ...updates };
+        const updatedUser = {
+          ...user,
+          name: updates.name ?? user.name,
+          phone: updates.phone ?? user.phone,
+          avatar: updates.avatar === undefined ? user.avatar : data.data?.avatar
+        };
         setUser(updatedUser);
 
         // Update stored auth with new user data
         const storedAuthData = JSON.parse(storedAuth);
         storedAuthData.user = updatedUser;
         localStorage.setItem('styleup_user_auth', JSON.stringify(storedAuthData));
-
-        // Log the profile update activity
-        logActivity({
-          userId: user.id,
-          userName: user.name,
-          userEmail: user.email,
-          accountType: user.accountType,
-          action: 'profile_update',
-          details: 'Profile information updated'
-        });
 
         return { success: true };
       }
@@ -313,15 +272,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await response.json();
 
       if (data.success) {
-        // Log the password update activity
-        logActivity({
-          userId: user.id,
-          userName: user.name,
-          userEmail: user.email,
-          accountType: user.accountType,
-          action: 'password_change',
-          details: 'Password updated'
-        });
 
         return { success: true };
       } else {

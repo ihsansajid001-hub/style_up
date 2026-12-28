@@ -1,12 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   TrendingUp,
   TrendingDown,
   DollarSign,
   ShoppingCart,
-  Eye,
-  MousePointer,
+  Users,
   BarChart3,
   Download} from 'lucide-react';
 import { 
@@ -19,74 +18,83 @@ import {
   YAxis, 
   CartesianGrid, 
   Tooltip, 
-  Legend,
   ResponsiveContainer,
   Area,
   AreaChart
 } from 'recharts';
+import { toast } from 'sonner';
+import { getAnalytics } from '../../lib/admin-api-service';
+import { downloadCsv } from '../../lib/csv';
+
+interface Metric {
+  value: number;
+  growth: number | null; // Percentage, null when there was nothing in the period before
+}
+
+interface Analytics {
+  revenue: Metric;
+  orders: Metric;
+  averageOrder: Metric;
+  newCustomers: Metric;
+  returningCustomers: number;
+  averageCustomerSpend: number;
+  series: { date: string; revenue: number; orders: number }[];
+  categories: { name: string; revenue: number }[];
+  products: { id: number; name: string; sold: number; revenue: number; stock: number }[];
+}
+
+const COLORS = ['#8b7355', '#a0826d', '#b69176', '#cca68e', '#e2bba6'];
+const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function Growth({ metric }: { metric: Metric }) {
+  if (metric.growth === null) return null;
+  const Icon = metric.growth >= 0 ? TrendingUp : TrendingDown;
+  return (
+    <span
+      className={`text-sm flex items-center ${metric.growth >= 0 ? 'text-green-600' : 'text-red-600'}`}
+      title="Compared with the period before"
+    >
+      <Icon className="w-4 h-4 mr-1" />
+      {Math.abs(metric.growth)}%
+    </span>
+  );
+}
 
 export function AnalyticsDashboard() {
-  const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d' | '1y'>('30d');
+  const [timeRange, setTimeRange] = useState(30);
 
-  // Mock revenue data
-  const revenueData = [
-    { date: 'Jan 1', revenue: 4200, orders: 42, customers: 38 },
-    { date: 'Jan 5', revenue: 5100, orders: 51, customers: 45 },
-    { date: 'Jan 10', revenue: 4800, orders: 48, customers: 42 },
-    { date: 'Jan 15', revenue: 6200, orders: 62, customers: 55 },
-    { date: 'Jan 20', revenue: 7100, orders: 71, customers: 63 },
-    { date: 'Jan 25', revenue: 6800, orders: 68, customers: 59 },
-    { date: 'Jan 30', revenue: 8200, orders: 82, customers: 71 },
-  ];
+  const [data, setData] = useState<Analytics | null>(null);
 
-  // Category sales data
-  const categoryData = [
-    { name: 'Fashion', value: 35, sales: 12450 },
-    { name: 'Decorations', value: 25, sales: 8900 },
-    { name: 'Furniture', value: 20, sales: 7120 },
-    { name: 'Accessories', value: 15, sales: 5340 },
-    { name: 'Paintings', value: 5, sales: 1780 },
-  ];
+  useEffect(() => {
+    let current = true; // A slow answer for an earlier period must not replace a newer one
+    getAnalytics(timeRange)
+      .then(result => { if (current) setData(result); })
+      .catch(error => { if (current) toast.error(error.message || 'Failed to load analytics'); });
+    return () => { current = false; };
+  }, [timeRange]);
 
-  // Product performance data
-  const productPerformance = [
-    { product: 'Elegant Silk Dress', views: 1245, clicks: 342, sales: 89, revenue: 16911 },
-    { product: 'Modern Vase', views: 982, clicks: 287, sales: 67, revenue: 6029 },
-    { product: 'Vintage Frame', views: 876, clicks: 234, sales: 54, revenue: 2457 },
-    { product: 'Premium Leather Bag', views: 1567, clicks: 456, sales: 112, revenue: 27999 },
-    { product: 'Abstract Canvas', views: 654, clicks: 189, sales: 43, revenue: 12897 },
-  ];
+  if (!data) {
+    return <p className="text-muted-foreground">Loading analytics...</p>;
+  }
 
-  // Customer metrics
+  const series = data.series.map(point => ({
+    ...point,
+    date: new Date(`${point.date}T00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  }));
+
   const customerMetrics = [
-    { metric: 'New Customers', value: 245, change: +12.5 },
-    { metric: 'Returning Customers', value: 892, change: +8.3 },
-    { metric: 'Avg. Order Value', value: 157.50, change: +5.2 },
-    { metric: 'Customer Lifetime Value', value: 425.80, change: +15.7 },
+    { label: 'New Customers', value: data.newCustomers.value.toLocaleString() },
+    { label: 'Returning Customers', value: data.returningCustomers.toLocaleString() },
+    { label: 'Avg. Spend per Customer (all time)', value: money(data.averageCustomerSpend) },
   ];
 
-  // Traffic sources
-  const trafficSources = [
-    { source: 'Direct', visitors: 4523, percentage: 35 },
-    { source: 'Organic Search', visitors: 3890, percentage: 30 },
-    { source: 'Social Media', visitors: 2584, percentage: 20 },
-    { source: 'Referral', visitors: 1292, percentage: 10 },
-    { source: 'Email', visitors: 647, percentage: 5 },
-  ];
-
-  const COLORS = ['#8b7355', '#a0826d', '#b69176', '#cca68e', '#e2bba6'];
-
-  // Key metrics
-  const keyMetrics = {
-    totalRevenue: 45782.50,
-    revenueGrowth: 12.5,
-    totalOrders: 892,
-    ordersGrowth: 8.3,
-    avgOrderValue: 157.50,
-    avgOrderGrowth: 5.2,
-    conversionRate: 3.4,
-    conversionGrowth: 0.8
-  };
+  const handleExport = () => downloadCsv(`analytics-${timeRange}-days`, [
+    ['Date', 'Revenue', 'Orders'],
+    ...data.series.map(point => [point.date, point.revenue, point.orders]),
+    [],
+    ['Product', 'Sold', 'Revenue', 'In stock'],
+    ...data.products.map(product => [product.name, product.sold, product.revenue, product.stock]),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -104,17 +112,17 @@ export function AnalyticsDashboard() {
         <div className="flex gap-2">
           <select
             value={timeRange}
-            onChange={(e) => setTimeRange(e.target.value as any)}
+            onChange={(e) => setTimeRange(Number(e.target.value))}
             className="px-4 py-2 bg-card border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-            <option value="1y">Last year</option>
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+            <option value={365}>Last year</option>
           </select>
 
-          <button className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors flex items-center space-x-2">
+          <button onClick={handleExport} className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors flex items-center space-x-2">
             <Download className="w-4 h-4" />
             <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Export Report</span>
           </button>
@@ -132,13 +140,10 @@ export function AnalyticsDashboard() {
             <div className="p-3 bg-primary/10 rounded-lg">
               <DollarSign className="w-6 h-6 text-primary" />
             </div>
-            <span className={`text-sm flex items-center ${keyMetrics.revenueGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {keyMetrics.revenueGrowth >= 0 ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
-              {Math.abs(keyMetrics.revenueGrowth)}%
-            </span>
+            <Growth metric={data.revenue} />
           </div>
           <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            ${keyMetrics.totalRevenue.toLocaleString()}
+            {money(data.revenue.value)}
           </h3>
           <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
             Total Revenue
@@ -155,13 +160,10 @@ export function AnalyticsDashboard() {
             <div className="p-3 bg-blue-500/10 rounded-lg">
               <ShoppingCart className="w-6 h-6 text-blue-600" />
             </div>
-            <span className={`text-sm flex items-center ${keyMetrics.ordersGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {keyMetrics.ordersGrowth >= 0 ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
-              {Math.abs(keyMetrics.ordersGrowth)}%
-            </span>
+            <Growth metric={data.orders} />
           </div>
           <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            {keyMetrics.totalOrders.toLocaleString()}
+            {data.orders.value.toLocaleString()}
           </h3>
           <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
             Total Orders
@@ -178,13 +180,10 @@ export function AnalyticsDashboard() {
             <div className="p-3 bg-green-500/10 rounded-lg">
               <BarChart3 className="w-6 h-6 text-green-600" />
             </div>
-            <span className={`text-sm flex items-center ${keyMetrics.avgOrderGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {keyMetrics.avgOrderGrowth >= 0 ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
-              {Math.abs(keyMetrics.avgOrderGrowth)}%
-            </span>
+            <Growth metric={data.averageOrder} />
           </div>
           <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            ${keyMetrics.avgOrderValue.toFixed(2)}
+            {money(data.averageOrder.value)}
           </h3>
           <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
             Avg. Order Value
@@ -199,18 +198,15 @@ export function AnalyticsDashboard() {
         >
           <div className="flex items-center justify-between mb-4">
             <div className="p-3 bg-purple-500/10 rounded-lg">
-              <MousePointer className="w-6 h-6 text-purple-600" />
+              <Users className="w-6 h-6 text-purple-600" />
             </div>
-            <span className={`text-sm flex items-center ${keyMetrics.conversionGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {keyMetrics.conversionGrowth >= 0 ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
-              {Math.abs(keyMetrics.conversionGrowth)}%
-            </span>
+            <Growth metric={data.newCustomers} />
           </div>
           <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            {keyMetrics.conversionRate}%
+            {data.newCustomers.value.toLocaleString()}
           </h3>
           <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-            Conversion Rate
+            New Customers
           </p>
         </motion.div>
       </div>
@@ -223,7 +219,7 @@ export function AnalyticsDashboard() {
             Revenue Trends
           </h4>
           <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={revenueData}>
+            <AreaChart data={series}>
               <defs>
                 <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#8b7355" stopOpacity={0.3}/>
@@ -267,20 +263,21 @@ export function AnalyticsDashboard() {
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
-                data={categoryData}
+                data={data.categories}
                 cx="50%"
                 cy="50%"
                 labelLine={false}
                 label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                 outerRadius={100}
                 fill="#8884d8"
-                dataKey="value"
+                dataKey="revenue"
               >
-                {categoryData.map((_, index) => (
+                {data.categories.map((_, index) => (
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
               </Pie>
               <Tooltip 
+                formatter={(value: number) => money(value)}
                 contentStyle={{ 
                   fontFamily: 'Cormorant Garamond, serif',
                   backgroundColor: 'hsl(var(--card))',
@@ -292,13 +289,13 @@ export function AnalyticsDashboard() {
           </ResponsiveContainer>
         </div>
 
-        {/* Orders & Customers */}
-        <div className="bg-card rounded-xl p-6 border border-border">
+        {/* Orders */}
+        <div className="lg:col-span-2 bg-card rounded-xl p-6 border border-border">
           <h4 className="text-lg text-foreground mb-6" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            Orders & Customer Growth
+            Orders
           </h4>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={revenueData}>
+            <LineChart data={series}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" opacity={0.3} />
               <XAxis 
                 dataKey="date" 
@@ -317,9 +314,6 @@ export function AnalyticsDashboard() {
                   borderRadius: '8px'
                 }}
               />
-              <Legend 
-                wrapperStyle={{ fontFamily: 'Cormorant Garamond, serif' }}
-              />
               <Line 
                 type="monotone" 
                 dataKey="orders" 
@@ -327,46 +321,10 @@ export function AnalyticsDashboard() {
                 strokeWidth={2}
                 dot={{ fill: '#3b82f6', r: 4 }}
               />
-              <Line 
-                type="monotone" 
-                dataKey="customers" 
-                stroke="#8b5cf6" 
-                strokeWidth={2}
-                dot={{ fill: '#8b5cf6', r: 4 }}
-              />
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        {/* Traffic Sources */}
-        <div className="bg-card rounded-xl p-6 border border-border">
-          <h4 className="text-lg text-foreground mb-6" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            Traffic Sources
-          </h4>
-          <div className="space-y-4">
-            {trafficSources.map((source, index) => (
-              <div key={index} className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    {source.source}
-                  </span>
-                  <span className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    {source.visitors.toLocaleString()} ({source.percentage}%)
-                  </span>
-                </div>
-                <div className="w-full bg-secondary rounded-full h-2">
-                  <div 
-                    className="h-2 rounded-full transition-all"
-                    style={{ 
-                      width: `${source.percentage}%`,
-                      backgroundColor: COLORS[index % COLORS.length]
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
 
       {/* Product Performance */}
@@ -382,50 +340,35 @@ export function AnalyticsDashboard() {
                   Product
                 </th>
                 <th className="text-left px-4 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                  Views
-                </th>
-                <th className="text-left px-4 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                  Clicks
-                </th>
-                <th className="text-left px-4 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                  Sales
+                  Sold
                 </th>
                 <th className="text-left px-4 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                   Revenue
                 </th>
                 <th className="text-left px-4 py-3 text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                  Conversion
+                  In Stock
                 </th>
               </tr>
             </thead>
             <tbody>
-              {productPerformance.map((product, index) => (
-                <tr key={index} className="border-b border-border hover:bg-secondary/30 transition-colors">
+              {data.products.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">No sales in this period</td>
+                </tr>
+              )}
+              {data.products.map((product) => (
+                <tr key={product.id} className="border-b border-border hover:bg-secondary/30 transition-colors">
                   <td className="px-4 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    {product.product}
-                  </td>
-                  <td className="px-4 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    <div className="flex items-center">
-                      <Eye className="w-4 h-4 mr-2 text-muted-foreground" />
-                      {product.views.toLocaleString()}
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    <div className="flex items-center">
-                      <MousePointer className="w-4 h-4 mr-2 text-muted-foreground" />
-                      {product.clicks.toLocaleString()}
-                    </div>
+                    {product.name}
                   </td>
                   <td className="px-4 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    {product.sales}
+                    {product.sold}
                   </td>
-                  <td className="px-4 py-4 text-foreground font-medium" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    ${product.revenue.toLocaleString()}
+                  <td className="px-4 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    {money(product.revenue)}
                   </td>
-                  <td className="px-4 py-4">
-                    <span className="px-3 py-1 rounded-full text-xs bg-green-500/10 text-green-600">
-                      {((product.sales / product.views) * 100).toFixed(1)}%
-                    </span>
+                  <td className="px-4 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    {product.stock}
                   </td>
                 </tr>
               ))}
@@ -439,23 +382,15 @@ export function AnalyticsDashboard() {
         <h4 className="text-lg text-foreground mb-6" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
           Customer Insights
         </h4>
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {customerMetrics.map((metric, index) => (
-            <div key={index} className="space-y-2">
+        <div className="grid md:grid-cols-3 gap-6">
+          {customerMetrics.map((metric) => (
+            <div key={metric.label} className="space-y-2">
               <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                {metric.metric}
+                {metric.label}
               </p>
-              <div className="flex items-end justify-between">
-                <h5 className="text-2xl text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                  {metric.metric.includes('Value') || metric.metric.includes('Order') 
-                    ? `$${metric.value.toFixed(2)}` 
-                    : metric.value.toLocaleString()}
-                </h5>
-                <span className={`text-sm flex items-center ${metric.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {metric.change >= 0 ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
-                  {Math.abs(metric.change)}%
-                </span>
-              </div>
+              <h5 className="text-2xl text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
+                {metric.value}
+              </h5>
             </div>
           ))}
         </div>

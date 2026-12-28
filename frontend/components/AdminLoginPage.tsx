@@ -120,7 +120,7 @@ export function AdminLoginPage({ onNavigate }: AdminLoginPageProps) {
                   onChange={handleChange}
                   required
                   className="w-full pl-12 pr-4 py-3 rounded-lg bg-input-background border-2 border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all"
-                  placeholder="admin@styleup.com"
+                  placeholder="your@email.com"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 />
               </div>
@@ -158,15 +158,17 @@ export function AdminLoginPage({ onNavigate }: AdminLoginPageProps) {
               </div>
             </div>
 
-            {/* Demo Credentials */}
-            <div className="bg-secondary/50 rounded-lg p-3 text-xs space-y-1">
-              <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                <strong>Demo Admin Credentials:</strong>
-              </p>
-              <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                Email: admin1@styleup.com | Password: admin123
-              </p>
-            </div>
+            {/* Account from migrate.php --demo, only shown while developing */}
+            {import.meta.env.DEV && (
+              <div className="bg-secondary/50 rounded-lg p-3 text-xs space-y-1">
+                <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                  <strong>Demo Admin Credentials:</strong>
+                </p>
+                <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                  Email: admin@demo.test | Password: demo-password
+                </p>
+              </div>
+            )}
 
             {/* Submit Button */}
             <motion.button

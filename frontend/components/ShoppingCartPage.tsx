@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag } from 'lucide-react';
+import { calculatePricing } from '../lib/pricing';
 import { useCart } from '../lib/cart-context';
 import { toast } from 'sonner';
 
@@ -19,9 +20,7 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
     updateQuantity(cartItemId, newQuantity);
   };
 
-  const shipping = total > 100 ? 0 : 15;
-  const tax = total * 0.08; // 8% tax
-  const finalTotal = total + shipping + tax;
+  const { shipping, tax, total: finalTotal } = calculatePricing(total);
 
   return (
     <div className="min-h-screen bg-secondary/20 py-8 md:py-12 px-3 sm:px-4 md:px-6 lg:px-8">
@@ -219,30 +218,6 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                   Order Summary
                 </h2>
 
-                {/* Promo Code */}
-                <div>
-                  <label 
-                    className="block text-sm text-muted-foreground mb-2"
-                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                  >
-                    Promo Code
-                  </label>
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="text"
-                      placeholder="Enter code"
-                      className="flex-1 px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                    />
-                    <button
-                      className="px-4 py-3 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors"
-                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                    >
-                      Apply
-                    </button>
-                  </div>
-                </div>
-
                 {/* Price Breakdown */}
                 <div className="space-y-3 pt-4 border-t border-border">
                   <div className="flex justify-between text-muted-foreground">
@@ -275,7 +250,7 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                     <div className="p-3 bg-primary/10 rounded-lg text-sm text-primary">
                       <Tag className="w-4 h-4 inline mr-2" />
                       <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                        Add ${(100 - total).toFixed(2)} more for free shipping!
+                        Free shipping on orders over $100
                       </span>
                     </div>
                   )}
@@ -308,7 +283,7 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                   className="text-xs text-muted-foreground text-center"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 >
-                  Secure checkout • SSL encrypted
+                  Demo store, no real payment is taken
                 </p>
               </motion.div>
             </div>

@@ -1,15 +1,24 @@
 <?php
 require_once __DIR__ . '/../../config/cors.php';
+require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
+require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/ActivityLogger.class.php';
 
-// Only allow POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);
 }
 
 try {
-    // In a JWT-based system, logout is handled client-side by removing the token
-    // This endpoint is here for consistency and future session management
+    // The browser forgets the token, here the logout is only added to the activity log
+    $auth = new Auth();
+    $logger = new ActivityLogger();
+    
+    if ($admin = $auth->verifyAdmin()) {
+        $logger->logAdminActivity($admin['admin_id'], 'ADMIN_LOGOUT', 'admin logged out');
+    } elseif ($user = $auth->validateToken()) {
+        $logger->logLogout($user['user_id'], strtolower($user['role']), $user['email']);
+    }
     
     Response::success([], 'Logout successful');
     
@@ -17,4 +26,3 @@ try {
     error_log("Logout API error: " . $e->getMessage());
     Response::serverError('Logout failed');
 }
-?>

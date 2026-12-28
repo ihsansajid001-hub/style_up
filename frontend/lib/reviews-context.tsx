@@ -1,121 +1,90 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { API_URL } from './config';
+import { useAuth } from './auth-context';
+import { serverDate } from './dates';
 
-export interface Rating {
+export interface Review {
   id: string;
-  productId: string;
-  userId: string;
   userName: string;
   rating: number;
-  date: string;
-  verified: boolean;
-}
-
-export interface Comment {
-  id: string;
-  productId: string;
-  userId: string;
-  userName: string;
   comment: string;
   date: string;
-  verified: boolean;
+  verified: boolean; // The customer bought this product
+  isMine: boolean;
+}
+
+interface ProductReviews {
+  reviews: Review[];
+  stats: {
+    averageRating: number;
+    totalReviews: number;
+    ratingDistribution: { [stars: number]: number };
+  };
 }
 
 interface ReviewsContextType {
-  ratings: Rating[];
-  comments: Comment[];
-  addRating: (rating: Rating) => void;
-  addComment: (comment: Comment) => void;
-  getProductRatings: (productId: string) => Rating[];
-  getProductComments: (productId: string) => Comment[];
-  getProductRatingStats: (productId: string) => {
-    averageRating: number;
-    totalReviews: number;
-    ratingDistribution: { [key: number]: number };
-  };
+  getProductReviews: (productId: string) => ProductReviews;
+  loadReviews: (productId: string) => Promise<void>;
+  addReview: (productId: string, rating: number, comment: string) => Promise<void>;
 }
+
+const NO_REVIEWS: ProductReviews = {
+  reviews: [],
+  stats: { averageRating: 0, totalReviews: 0, ratingDistribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } },
+};
 
 const ReviewsContext = createContext<ReviewsContextType | undefined>(undefined);
 
 export function ReviewsProvider({ children }: { children: ReactNode }) {
-  const [ratings, setRatings] = useState<Rating[]>(() => {
-    const stored = localStorage.getItem('styleup_product_ratings');
-    return stored ? JSON.parse(stored) : [];
-  });
+  const { token } = useAuth();
+  const [byProduct, setByProduct] = useState<{ [productId: string]: ProductReviews }>({});
 
-  const [comments, setComments] = useState<Comment[]>(() => {
-    const stored = localStorage.getItem('styleup_product_comments');
-    return stored ? JSON.parse(stored) : [];
-  });
+  const request = useCallback(async (endpoint: string, options: RequestInit = {}) => {
+    const response = await fetch(`${API_URL}/products/${endpoint}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+    });
+    const data = await response.json();
+    if (!data.success) throw new Error(data.message || 'Failed to load reviews');
+    return data.data;
+  }, [token]);
 
-  // Save to localStorage whenever ratings or comments change
-  useEffect(() => {
-    localStorage.setItem('styleup_product_ratings', JSON.stringify(ratings));
-  }, [ratings]);
-
-  useEffect(() => {
-    localStorage.setItem('styleup_product_comments', JSON.stringify(comments));
-  }, [comments]);
-
-  const addRating = (rating: Rating) => {
-    setRatings(prev => [...prev, rating]);
-  };
-
-  const addComment = (comment: Comment) => {
-    setComments(prev => [...prev, comment]);
-  };
-
-  const getProductRatings = (productId: string) => {
-    return ratings.filter(r => r.productId === productId);
-  };
-
-  const getProductComments = (productId: string) => {
-    return comments.filter(c => c.productId === productId);
-  };
-
-  const getProductRatingStats = (productId: string) => {
-    const productRatings = getProductRatings(productId);
-    const totalReviews = productRatings.length;
-    
-    if (totalReviews === 0) {
-      return {
-        averageRating: 0,
-        totalReviews: 0,
-        ratingDistribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
-      };
-    }
-
-    const sum = productRatings.reduce((acc, r) => acc + r.rating, 0);
-    const averageRating = sum / totalReviews;
-
-    const ratingDistribution = productRatings.reduce((acc, r) => {
-      acc[r.rating] = (acc[r.rating] || 0) + 1;
-      return acc;
-    }, {} as { [key: number]: number });
-
-    // Fill in missing ratings with 0
-    for (let i = 1; i <= 5; i++) {
-      if (!ratingDistribution[i]) {
-        ratingDistribution[i] = 0;
-      }
-    }
-
-    return {
-      averageRating,
-      totalReviews,
-      ratingDistribution
+  const loadReviews = useCallback(async (productId: string) => {
+    const data = await request(`get-reviews.php?product_id=${encodeURIComponent(productId)}`);
+    const productReviews: ProductReviews = {
+      reviews: data.reviews.map((review: any) => ({
+        id: String(review.review_id),
+        userName: review.customer_name,
+        rating: review.rating,
+        comment: review.comment || '',
+        date: serverDate(review.created_at),
+        verified: review.verified,
+        isMine: review.is_mine,
+      })),
+      stats: {
+        averageRating: data.stats.average_rating,
+        totalReviews: data.stats.total_reviews,
+        ratingDistribution: data.stats.rating_breakdown,
+      },
     };
+    setByProduct(current => ({ ...current, [productId]: productReviews }));
+  }, [request]);
+
+  const addReview = async (productId: string, rating: number, comment: string) => {
+    await request('add-review.php', {
+      method: 'POST',
+      body: JSON.stringify({ product_id: productId, rating, comment }),
+    });
+    await loadReviews(productId);
   };
+
+  const getProductReviews = (productId: string) => byProduct[productId] || NO_REVIEWS;
 
   return (
-    <ReviewsContext.Provider value={{
-      ratings,
-      comments,
-      addRating,
-      addComment,
-      getProductRatings,
-      getProductComments,
-      getProductRatingStats
-    }}>
+    <ReviewsContext.Provider value={{ getProductReviews, loadReviews, addReview }}>
       {children}
     </ReviewsContext.Provider>
   );

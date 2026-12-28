@@ -32,6 +32,8 @@ class Database {
                 $this->conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
                 $this->conn->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
                 $this->conn->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+                // All times leave the API in UTC, frontend/lib/dates.ts shows them in the visitor's own time
+                $this->conn->exec("SET time_zone = '+00:00'");
             } catch(PDOException $e) {
                 error_log("Connection error: " . $e->getMessage());
                 throw new Exception("Database connection failed");

@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
 require_once __DIR__ . '/../../../includes/ProductInput.class.php';
+require_once __DIR__ . '/../../../includes/ActivityLogger.class.php';
 require_once __DIR__ . '/../../../includes/ImageUpload.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
 
@@ -127,6 +128,8 @@ try {
     }
     
     $db->commit();
+    
+    (new ActivityLogger())->logProductAction($userData['user_id'], 'supplier', 'updated', $data['name'] ?? "#{$data['id']}");
     
     Response::success(null, 'Product updated successfully');
     

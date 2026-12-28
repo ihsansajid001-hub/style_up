@@ -112,9 +112,11 @@ try {
                         oi.tracking_number,
                         oi.carrier,
                         p.description,
+                        s.business_name as supplier_name,
                         pi.image_url
                      FROM order_item oi
                      LEFT JOIN products p ON oi.product_id = p.product_id
+                     LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
                      LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
                      WHERE oi.order_id = :order_id";
         

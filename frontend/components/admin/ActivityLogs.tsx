@@ -3,12 +3,11 @@ import { motion } from 'framer-motion';
 import { Search, Download, RefreshCw, LogIn, LogOut, UserPlus, Edit, ShoppingCart, Package, User as UserIcon } from 'lucide-react';
 import { 
   getActivityLogs, 
-  getLogsByDateRange,
-  searchLogs,
   formatAction,
   formatTimestamp,
   ActivityLog 
 } from '../../lib/activity-logger';
+import { downloadCsv } from '../../lib/csv';
 import { toast } from 'sonner';
 
 export function ActivityLogs() {
@@ -16,7 +15,7 @@ export function ActivityLogs() {
   const [filteredLogs, setFilteredLogs] = useState<ActivityLog[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAccountType, setFilterAccountType] = useState<'all' | 'user' | 'supplier' | 'admin'>('all');
-  const [filterAction, setFilterAction] = useState<'all' | ActivityLog['action']>('all');
+  const [filterAction, setFilterAction] = useState('all');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month'>('all');
 
   // Load logs on mount
@@ -29,9 +28,12 @@ export function ActivityLogs() {
     applyFilters();
   }, [logs, searchQuery, filterAccountType, filterAction, dateFilter]);
 
-  const loadLogs = () => {
-    const allLogs = getActivityLogs();
-    setLogs(allLogs);
+  const loadLogs = async () => {
+    try {
+      setLogs(await getActivityLogs());
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to load activity logs');
+    }
   };
 
   const applyFilters = () => {
@@ -39,7 +41,10 @@ export function ActivityLogs() {
 
     // Search filter
     if (searchQuery) {
-      filtered = searchLogs(searchQuery);
+      const search = searchQuery.toLowerCase();
+      filtered = filtered.filter(log =>
+        [log.userName, log.userEmail, formatAction(log.action), log.details].some(text => text.toLowerCase().includes(search))
+      );
     }
 
     // Account type filter
@@ -69,59 +74,31 @@ export function ActivityLogs() {
           break;
       }
 
-      filtered = getLogsByDateRange(startDate, now).filter(log => {
-        // Also apply other filters
-        const matchesSearch = !searchQuery || (
-          log.userName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          log.userEmail?.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-        const matchesAccountType = filterAccountType === 'all' || log.accountType === filterAccountType;
-        const matchesAction = filterAction === 'all' || log.action === filterAction;
-        return matchesSearch && matchesAccountType && matchesAction;
-      });
+      filtered = filtered.filter(log => new Date(log.timestamp) >= startDate);
     }
 
     setFilteredLogs(filtered);
   };
 
   const handleExport = () => {
-    // Export logs as CSV
-    const headers = ['Timestamp', 'Account Type', 'User', 'Email', 'Action', 'Details', 'IP Address', 'Device'];
-    const rows = filteredLogs.map(log => [
-      new Date(log.timestamp).toLocaleString(),
-      log.accountType || 'Unknown',
-      log.userName || 'Unknown',
-      log.userEmail || 'Unknown',
-      log.action.replace(/_/g, ' ').toUpperCase(),
-      log.details || '',
-      log.ipAddress || '',
-      log.userAgent || ''
+    downloadCsv('activity-logs', [
+      ['Timestamp', 'Account Type', 'User', 'Email', 'Action', 'Details'],
+      ...filteredLogs.map(log => [
+        new Date(log.timestamp).toLocaleString(), log.accountType, log.userName, log.userEmail, formatAction(log.action), log.details
+      ])
     ]);
-
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
-    ].join('\n');
-
-    const dataBlob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(dataBlob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `activity-logs-${new Date().toISOString().split('T')[0]}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
     toast.success('Logs exported successfully!');
   };
 
   const getActionIcon = (action: ActivityLog['action']) => {
-    const iconMap = {
+    const iconMap: Record<string, typeof UserIcon> = {
       login: LogIn,
       logout: LogOut,
-      register: UserPlus,
-      profile_update: Edit,
-      password_change: Edit,
+      user_registration: UserPlus,
+      profile_updated: Edit,
+      password_changed: Edit,
       order_placed: ShoppingCart,
-      product_added: Package,
+      product_created: Package,
       product_updated: Edit,
       product_deleted: Package,
     };
@@ -130,14 +107,14 @@ export function ActivityLogs() {
   };
 
   const getActionColor = (action: ActivityLog['action']) => {
-    const colorMap = {
+    const colorMap: Record<string, string> = {
       login: 'text-green-600 bg-green-500/10',
       logout: 'text-gray-600 bg-gray-500/10',
-      register: 'text-blue-600 bg-blue-500/10',
-      profile_update: 'text-purple-600 bg-purple-500/10',
-      password_change: 'text-orange-600 bg-orange-500/10',
+      user_registration: 'text-blue-600 bg-blue-500/10',
+      profile_updated: 'text-purple-600 bg-purple-500/10',
+      password_changed: 'text-orange-600 bg-orange-500/10',
       order_placed: 'text-emerald-600 bg-emerald-500/10',
-      product_added: 'text-cyan-600 bg-cyan-500/10',
+      product_created: 'text-cyan-600 bg-cyan-500/10',
       product_updated: 'text-amber-600 bg-amber-500/10',
       product_deleted: 'text-red-600 bg-red-500/10',
     };
@@ -215,16 +192,14 @@ export function ActivityLogs() {
           </select>
           <select
             value={filterAction}
-            onChange={(e) => setFilterAction(e.target.value as any)}
+            onChange={(e) => setFilterAction(e.target.value)}
             className="px-4 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
             <option value="all">All Actions</option>
-            <option value="login">Login</option>
-            <option value="logout">Logout</option>
-            <option value="register">Register</option>
-            <option value="profile_update">Profile Update</option>
-            <option value="order_placed">Order Placed</option>
+            {[...new Set(logs.map(log => log.action))].sort().map(action => (
+              <option key={action} value={action}>{formatAction(action)}</option>
+            ))}
           </select>
           <select
             value={dateFilter}
@@ -264,14 +239,13 @@ export function ActivityLogs() {
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Type</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Action</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Details</th>
-                <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>IP Address</th>
                 <th className="px-6 py-4 text-left text-sm text-foreground" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>Time</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
+                  <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
                     No activity logs found
                   </td>
                 </tr>
@@ -302,9 +276,6 @@ export function ActivityLogs() {
                     </td>
                     <td className="px-6 py-4 text-sm text-muted-foreground max-w-xs truncate">
                       {log.details || 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-muted-foreground font-mono">
-                      {log.ipAddress || 'N/A'}
                     </td>
                     <td className="px-6 py-4 text-sm text-muted-foreground">
                       {formatTimestamp(log.timestamp)}

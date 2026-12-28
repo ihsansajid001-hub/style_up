@@ -11,7 +11,7 @@ interface SupplierNavbarProps {
 }
 
 export function SupplierNavbar({ onNavigate }: SupplierNavbarProps) {
-  const { user, signOut } = useAuth();
+  const { user, signOut, updateProfile, updatePassword } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [showEditProfile, setShowEditProfile] = useState(false);
@@ -20,7 +20,6 @@ export function SupplierNavbar({ onNavigate }: SupplierNavbarProps) {
     email: user?.email || '',
     avatar: user?.avatar || '',
     phone: user?.phone || '',
-    address: user?.address || '',
     currentPassword: '',
     newPassword: '',
     confirmPassword: ''
@@ -32,7 +31,7 @@ export function SupplierNavbar({ onNavigate }: SupplierNavbarProps) {
     onNavigate('home');
   };
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     // Validate passwords if changing
     if (profileData.newPassword) {
       if (profileData.newPassword !== profileData.confirmPassword) {
@@ -45,7 +44,26 @@ export function SupplierNavbar({ onNavigate }: SupplierNavbarProps) {
       }
     }
 
-    // In a real app, this would update the supplier profile in the backend
+    const profile = await updateProfile({
+      name: profileData.name,
+      phone: profileData.phone,
+      // Only a new picture has to be uploaded
+      ...(profileData.avatar.startsWith('data:') && { avatar: profileData.avatar })
+    });
+    if (!profile.success) {
+      toast.error(profile.error || 'Failed to update profile');
+      return;
+    }
+
+    if (profileData.newPassword) {
+      const password = await updatePassword(profileData.currentPassword, profileData.newPassword);
+      if (!password.success) {
+        toast.error(password.error || 'Failed to update password');
+        return;
+      }
+      setProfileData({ ...profileData, currentPassword: '', newPassword: '', confirmPassword: '' });
+    }
+
     toast.success('Profile updated successfully');
     setShowEditProfile(false);
   };
@@ -232,7 +250,8 @@ export function SupplierNavbar({ onNavigate }: SupplierNavbarProps) {
                 <input
                   type="email"
                   value={profileData.email}
-                  onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
+                  disabled
+                  title="Your email is your login name and cannot be changed"
                   className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 />
@@ -249,21 +268,6 @@ export function SupplierNavbar({ onNavigate }: SupplierNavbarProps) {
                   onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
                   placeholder="+1 234 567 8900"
                   className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
-                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                />
-              </div>
-
-              {/* Address */}
-              <div>
-                <label className="block text-sm text-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                  Business Address
-                </label>
-                <textarea
-                  value={profileData.address}
-                  onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
-                  placeholder="Enter your business address"
-                  rows={3}
-                  className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground resize-none"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 />
               </div>

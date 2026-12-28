@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Filter } from 'lucide-react';
-import { categories, Product } from '../lib/mock-data';
+import { Product } from '../lib/mock-data';
 import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 
@@ -14,6 +14,7 @@ export function DecorationsPage({ onProductSelect, onNavigate }: DecorationsPage
   const { products: allProducts } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
+  const categories = ['all', ...new Set(allProducts.map(product => product.category))];
 
   // Filter decorations from real database products
   const decorationProducts = allProducts.filter(p => 
@@ -76,7 +77,7 @@ export function DecorationsPage({ onProductSelect, onNavigate }: DecorationsPage
                   Category
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {categories.decorations.map((category) => (
+                  {categories.map((category) => (
                     <motion.button
                       key={category}
                       onClick={() => setSelectedCategory(category)}
@@ -88,7 +89,7 @@ export function DecorationsPage({ onProductSelect, onNavigate }: DecorationsPage
                           : 'bg-secondary text-foreground hover:bg-accent'
                       }`}
                     >
-                      {category === 'wall-decor' ? 'Wall Décor' : category}
+                      {category}
                     </motion.button>
                   ))}
                 </div>

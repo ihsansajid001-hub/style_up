@@ -36,6 +36,7 @@ try {
     $sql = "SELECT 
                 n.notification_id,
                 n.notification_type,
+                n.title,
                 n.message,
                 n.is_read,
                 n.created_at,

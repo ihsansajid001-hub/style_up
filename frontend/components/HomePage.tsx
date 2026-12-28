@@ -168,9 +168,9 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
           className="hidden md:flex absolute bottom-12 right-8 lg:bottom-20 lg:right-20 w-24 h-24 lg:w-32 lg:h-32 rounded-full bg-primary text-white items-center justify-center shadow-2xl"
         >
           <div className="text-center">
-            <p className="text-[10px] lg:text-xs uppercase tracking-wider">Sale</p>
-            <p className="text-2xl lg:text-3xl">30%</p>
-            <p className="text-[10px] lg:text-xs uppercase tracking-wider">Off</p>
+            <p className="text-[10px] lg:text-xs uppercase tracking-wider">Just</p>
+            <p className="text-2xl lg:text-3xl">New</p>
+            <p className="text-[10px] lg:text-xs uppercase tracking-wider">In</p>
           </div>
         </motion.div>
       </section>
@@ -183,17 +183,17 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
               {
                 icon: Truck,
                 title: 'Free Shipping',
-                description: 'Enjoy free shipping on everything.',
+                description: 'Free shipping on orders over $100.',
               },
               {
                 icon: Info,
                 title: 'Customer Support',
-                description: 'Always here to assist you.',
+                description: 'Send us a message any time.',
               },
               {
                 icon: CreditCard,
-                title: 'Secure Payment',
-                description: 'Fast, safe, and secure payments.',
+                title: 'Demo Store',
+                description: 'No real payments are taken.',
               },
               {
                 icon: ShoppingCart,
@@ -401,7 +401,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
               People's Choice
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-              Discover what our customers love most across all categories
+              Explore products from all our categories
             </p>
           </motion.div>
 
@@ -530,7 +530,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
               Popular This Season
             </h2>
             <p className="text-muted-foreground max-w-2xl mx-auto" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-              Handpicked favorites that our customers love
+              Handpicked pieces from our collection
             </p>
           </motion.div>
 
@@ -559,7 +559,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
               Our Brands
             </h2>
             <p className="text-muted-foreground text-lg" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-              Partnering with the world's most prestigious fashion houses
+              Sample names for this demo store. Style Up does not work with these companies.
             </p>
           </motion.div>
 
