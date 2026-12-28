@@ -57,7 +57,7 @@ try {
         $supplier = $supplierStmt->fetch(PDO::FETCH_ASSOC);
         
         if ($supplier) {
-            $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
+            $notifSql = "INSERT INTO notifications (user_id, notification_type, title, message, is_read, created_at) 
                         VALUES (:user_id, 'PRODUCT_RESTORED', 'Product Restored', :message, 0, NOW())";
             $notifStmt = $db->prepare($notifSql);
             $message = "Your product '{$supplier['product_name']}' has been restored by admin and is now live!";
@@ -82,7 +82,7 @@ try {
         $customer = $customerStmt->fetch(PDO::FETCH_ASSOC);
         
         if ($customer) {
-            $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
+            $notifSql = "INSERT INTO notifications (user_id, notification_type, title, message, is_read, created_at) 
                         VALUES (:user_id, 'ORDER_RESTORED', 'Order Restored', :message, 0, NOW())";
             $notifStmt = $db->prepare($notifSql);
             $message = "Your order #{$customer['order_number']} has been restored by admin!";

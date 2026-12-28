@@ -9,73 +9,45 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 try {
-    // Verify supplier token
-    $headers = getallheaders();
-    $token = $headers['Authorization'] ?? '';
-    $token = str_replace('Bearer ', '', $token);
-    
     $auth = new Auth();
-    $userData = $auth->verifyToken($token);
+    $userData = $auth->verifyToken(Auth::getAuthorizationHeader());
     
-    if (!$userData || $userData['role'] !== 'SUPPLIER') {
+    if (!$userData || $userData['role'] !== 'SUPPLIER' || !$userData['supplier_id']) {
         Response::error('Unauthorized - Supplier access required', 401);
     }
     
+    $supplierId = $userData['supplier_id'];
     $db = Database::getInstance()->getConnection();
     
-    // Get supplier ID
-    $stmt = $db->prepare("SELECT id FROM suppliers WHERE user_id = :user_id");
-    $stmt->execute(['user_id' => $userData['id']]);
-    $supplier = $stmt->fetch();
-    
-    if (!$supplier) {
-        Response::error('Supplier not found', 404);
-    }
-    
-    $supplierId = $supplier['id'];
-    
-    // Get total products
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE supplier_id = :supplier_id");
-    $stmt->execute(['supplier_id' => $supplierId]);
-    $totalProducts = $stmt->fetch()['total'];
-    
-    // Get active orders
     $stmt = $db->prepare("
-        SELECT COUNT(DISTINCT o.id) as total
-        FROM orders o
-        INNER JOIN order_item oi ON o.id = oi.order_id
-        WHERE oi.supplier_id = :supplier_id AND o.status NOT IN ('DELIVERED', 'CANCELLED')
-    ");
-    $stmt->execute(['supplier_id' => $supplierId]);
-    $activeOrders = $stmt->fetch()['total'];
-    
-    // Get total revenue
-    $stmt = $db->prepare("
-        SELECT COALESCE(SUM(oi.subtotal), 0) as total
-        FROM order_item oi
-        INNER JOIN orders o ON oi.order_id = o.id
-        WHERE oi.supplier_id = :supplier_id AND o.payment_status = 'PAID'
-    ");
-    $stmt->execute(['supplier_id' => $supplierId]);
-    $totalRevenue = $stmt->fetch()['total'];
-    
-    // Get total sales count
-    $stmt = $db->prepare("
-        SELECT COALESCE(SUM(sales_count), 0) as total
+        SELECT COUNT(*) as total_products, COALESCE(SUM(sales_count), 0) as total_sales
         FROM products
         WHERE supplier_id = :supplier_id
     ");
     $stmt->execute(['supplier_id' => $supplierId]);
-    $totalSales = $stmt->fetch()['total'];
+    $products = $stmt->fetch(PDO::FETCH_ASSOC);
+    
+    // Only this supplier's items count, because an order can mix suppliers
+    $stmt = $db->prepare("
+        SELECT
+            COUNT(DISTINCT CASE WHEN o.status IN ('PENDING', 'PROCESSING', 'SHIPPED') THEN o.order_id END) as active_orders,
+            COALESCE(SUM(CASE WHEN o.status NOT IN ('CANCELLED', 'REFUNDED') THEN oi.price * oi.quantity ELSE 0 END), 0) as total_revenue
+        FROM order_item oi
+        INNER JOIN orders o ON oi.order_id = o.order_id
+        INNER JOIN products p ON oi.product_id = p.product_id
+        WHERE p.supplier_id = :supplier_id
+    ");
+    $stmt->execute(['supplier_id' => $supplierId]);
+    $orders = $stmt->fetch(PDO::FETCH_ASSOC);
     
     Response::success([
-        'totalProducts' => $totalProducts,
-        'activeOrders' => $activeOrders,
-        'totalRevenue' => $totalRevenue,
-        'totalSales' => $totalSales
+        'totalProducts' => (int)$products['total_products'],
+        'activeOrders' => (int)$orders['active_orders'],
+        'totalRevenue' => (float)$orders['total_revenue'],
+        'totalSales' => (int)$products['total_sales']
     ], 'Analytics retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve analytics: ' . $e->getMessage(), 500);
+    error_log("Supplier analytics error: " . $e->getMessage());
+    Response::serverError('Failed to retrieve analytics');
 }
-?>

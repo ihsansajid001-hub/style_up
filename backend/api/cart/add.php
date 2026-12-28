@@ -16,7 +16,7 @@ try {
     $auth = new Auth();
     $tokenData = $auth->verifyToken($token);
     
-    if (!$tokenData || $tokenData['type'] !== 'customer') {
+    if (!$tokenData || $tokenData['role'] !== 'CUSTOMER') {
         Response::error('Unauthorized', 401);
     }
     
@@ -48,7 +48,7 @@ try {
     // Add item to cart
     $sql = "INSERT INTO cart_item (cart_id, product_id, quantity) 
             VALUES (:cart_id, :product_id, :quantity)
-            ON DUPLICATE KEY UPDATE quantity = quantity + :quantity";
+            ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)";
     $stmt = $db->prepare($sql);
     $stmt->execute([
         'cart_id' => $cart_id,

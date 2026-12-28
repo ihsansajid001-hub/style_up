@@ -86,7 +86,7 @@ try {
             // Create notification for supplier
             try {
                 $stmt = $db->prepare("
-                    INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
+                    INSERT INTO notifications (user_id, notification_type, title, message, is_read, created_at)
                     VALUES (:user_id, 'SUPPLIER_APPROVED', 'Supplier Account Approved', :message, 0, NOW())
                 ");
                 $message = 'Congratulations! You have been accepted as an official supplier of StyleUp. You can now add products and manage orders.';

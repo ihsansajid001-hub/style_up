@@ -58,7 +58,7 @@ try {
     
     // Create notification for supplier
     $stmt = $db->prepare("
-        INSERT INTO notifications (user_id, type, title, message, product_id, is_read, created_at)
+        INSERT INTO notifications (user_id, notification_type, title, message, product_id, is_read, created_at)
         VALUES (:user_id, 'PRODUCT_APPROVED', 'Product Approved', :message, :product_id, 0, NOW())
     ");
     $message = 'Your product "' . $product['product_name'] . '" has been approved and is now live!';

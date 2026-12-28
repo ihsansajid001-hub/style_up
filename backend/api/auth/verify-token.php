@@ -23,10 +23,10 @@ try {
     }
     
     $auth = new Auth();
-    $userId = $auth->verifyToken($token);
+    $payload = $auth->verifyToken($token);
     
-    if ($userId) {
-        $user = $auth->getUserById($userId);
+    if ($payload && $payload['type'] === 'user') {
+        $user = $auth->getUserById($payload['user_id']);
         if ($user) {
             Response::success([
                 'user' => $user,

@@ -50,7 +50,7 @@ try {
     $params = ['id' => $data['id']];
     
     // Calculate original_price and discount if discount is provided
-    if (isset($data['discountPercentage']) && $data['discountPercentage'] > 0) {
+    if (isset($data['price'], $data['discountPercentage']) && $data['discountPercentage'] > 0) {
         $discountPercentage = floatval($data['discountPercentage']);
         // Original price before discount
         $originalPrice = floatval($data['price']);
@@ -59,8 +59,8 @@ try {
         $data['price'] = number_format($discountedPrice, 2, '.', '');
         $data['original_price'] = $originalPrice;
         $data['discount_percentage'] = $discountPercentage;
-    } else {
-        // No discount, clear discount fields
+    } elseif (isset($data['price'])) {
+        // New price without a discount, clear discount fields
         $data['original_price'] = null;
         $data['discount_percentage'] = null;
     }
@@ -72,9 +72,9 @@ try {
                       'status' => 'status'];
     
     foreach ($allowedFields as $dbField => $dataField) {
-        if (isset($data[$dataField])) {
+        if (array_key_exists($dataField, $data)) {
             $updates[] = "$dbField = :$dbField";
-            $params[$dbField] = $data[$dataField];
+            $params[$dbField] = $dbField === 'status' ? strtoupper($data[$dataField]) : $data[$dataField];
         }
     }
     

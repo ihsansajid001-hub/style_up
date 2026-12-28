@@ -5,7 +5,7 @@ require_once __DIR__ . '/../../includes/Auth.class.php';
 
 // Verify admin authentication
 $auth = new Auth();
-$adminData = $auth->verifyAdminToken($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+$adminData = $auth->verifyAdmin();
 
 if (!$adminData) {
     Response::unauthorized('Admin authentication required');

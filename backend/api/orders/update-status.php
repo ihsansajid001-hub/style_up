@@ -29,6 +29,10 @@ try {
     // Get input data
     $input = json_decode(file_get_contents('php://input'), true);
     
+    // The supplier API sends camelCase
+    $input['order_id'] = $input['order_id'] ?? $input['orderId'] ?? null;
+    $input['status'] = strtoupper($input['status'] ?? '');
+    
     if (empty($input['order_id'])) {
         Response::error('Order ID is required', 400);
     }
@@ -115,7 +119,7 @@ try {
     $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
     
     // Create notification for customer
-    $notifSql = "INSERT INTO notifications (user_id, type, title, message, is_read, created_at) 
+    $notifSql = "INSERT INTO notifications (user_id, notification_type, title, message, is_read, created_at) 
                  VALUES (:user_id, :type, :title, :message, 0, NOW())";
     $notifStmt = $db->prepare($notifSql);
     

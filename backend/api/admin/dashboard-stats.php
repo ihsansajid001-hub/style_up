@@ -1,11 +1,8 @@
 <?php
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
-require_once '../../config/database.php';
-require_once '../../config/cors.php';
-require_once '../../includes/Auth.class.php';
-require_once '../../includes/Response.class.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/cors.php';
+require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/Response.class.php';
 
 // Only allow GET requests
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -14,9 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 // Verify admin authentication
 $auth = new Auth();
-$adminId = $auth->verifyAdmin();
+$admin = $auth->verifyAdmin();
 
-if (!$adminId) {
+if (!$admin) {
     Response::error('Unauthorized', 401);
 }
 
@@ -38,7 +35,7 @@ try {
     $totalSuppliers = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
     // Get total products (approved only)
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM product WHERE approval_status = 'approved'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'approved'");
     $stmt->execute();
     $totalProducts = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
@@ -47,11 +44,11 @@ try {
     $stmt->execute();
     $totalOrders = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
-    // Get total revenue (from paid orders)
+    // Get total revenue (orders that were not cancelled or refunded)
     $stmt = $db->prepare("
         SELECT COALESCE(SUM(total_amount), 0) as revenue 
         FROM orders 
-        WHERE payment_status = 'paid'
+        WHERE status NOT IN ('CANCELLED', 'REFUNDED')
     ");
     $stmt->execute();
     $totalRevenue = (float)$stmt->fetch(PDO::FETCH_ASSOC)['revenue'];
@@ -62,7 +59,7 @@ try {
             COALESCE(SUM(CASE WHEN MONTH(created_at) = MONTH(CURRENT_DATE()) AND YEAR(created_at) = YEAR(CURRENT_DATE()) THEN total_amount ELSE 0 END), 0) as current_month,
             COALESCE(SUM(CASE WHEN MONTH(created_at) = MONTH(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH)) AND YEAR(created_at) = YEAR(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH)) THEN total_amount ELSE 0 END), 0) as last_month
         FROM orders 
-        WHERE payment_status = 'paid'
+        WHERE status NOT IN ('CANCELLED', 'REFUNDED')
     ");
     $stmt->execute();
     $monthlyData = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -99,12 +96,12 @@ try {
         SELECT 
             o.order_id as id,
             o.order_number,
-            u.email as customer,
+            c.full_name as customer,
             o.total_amount as amount,
             o.status,
             o.created_at as date
         FROM orders o
-        LEFT JOIN users u ON o.user_id = u.user_id
+        LEFT JOIN customer c ON o.customer_id = c.customer_id
         ORDER BY o.created_at DESC 
         LIMIT 5
     ");
@@ -112,14 +109,14 @@ try {
     $recentOrders = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Get pending approvals count
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM product WHERE approval_status = 'pending'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'pending'");
     $stmt->execute();
     $pendingApprovals = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
     // Get unread notifications count (check if table exists first)
     try {
-        $stmt = $db->prepare("SELECT COUNT(*) as total FROM notifications WHERE user_id = :admin_id AND is_read = 0");
-        $stmt->execute(['admin_id' => $adminId]);
+        $stmt = $db->prepare("SELECT COUNT(*) as total FROM notifications WHERE user_id IS NULL AND is_read = 0");
+        $stmt->execute();
         $unreadNotifications = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     } catch (Exception $e) {
         // Notifications table might not exist

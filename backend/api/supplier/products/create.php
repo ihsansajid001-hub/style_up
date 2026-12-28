@@ -187,7 +187,7 @@ try {
     // Log activity
     require_once __DIR__ . '/../../../includes/ActivityLogger.class.php';
     $logger = new ActivityLogger();
-    $logger->logProductAction($supplierId, 'supplier', 'created', $data['name']);
+    $logger->logProductAction($userData['user_id'], 'supplier', 'created', $data['name']);
     
     Response::success([
         'id' => $productId,

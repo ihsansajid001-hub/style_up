@@ -285,6 +285,8 @@ class Auth {
      */
     public function verifyToken($token) {
         try {
+            // Accept both "Bearer <token>" and the bare token
+            $token = trim(preg_replace('/^Bearer\s+/i', '', (string)$token));
             $parts = explode('.', $token);
             if (count($parts) !== 2) {
                 return false;
@@ -301,15 +303,67 @@ class Auth {
             $payload = json_decode(base64_decode($encoded), true);
             
             // Check expiration
-            if ($payload['expires_at'] < time()) {
+            if (!is_array($payload) || $payload['expires_at'] < time()) {
                 return false;
             }
             
-            return $payload;
+            return $this->withAccountDetails($payload);
             
         } catch (Exception $e) {
             return false;
         }
+    }
+    
+    /**
+     * Add the current role and profile ids to a verified token payload.
+     * These come from the database, not the token, so a deactivated account
+     * or a changed role takes effect immediately.
+     */
+    private function withAccountDetails($payload) {
+        if ($payload['type'] === 'admin') {
+            return $payload + [
+                'role' => 'ADMIN',
+                'id' => null,
+                'user_id' => null,
+                'customer_id' => null,
+                'supplier_id' => null
+            ];
+        }
+        
+        $user = $this->getUserById($payload['user_id']);
+        
+        if (!$user || $user['status'] !== 'ACTIVE') {
+            return false;
+        }
+        
+        return array_merge($payload, [
+            'id' => $user['user_id'],
+            'role' => $user['role'],
+            'customer_id' => $user['customer_id'] ?? null,
+            'supplier_id' => $user['supplier_id'] ?? null
+        ]);
+    }
+    
+    /**
+     * Get the Authorization header, whichever way the server exposes it
+     */
+    public static function getAuthorizationHeader() {
+        if (function_exists('getallheaders')) {
+            foreach (getallheaders() as $name => $value) {
+                if (strcasecmp($name, 'Authorization') === 0) {
+                    return $value;
+                }
+            }
+        }
+        
+        return $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    }
+    
+    /**
+     * Verify the admin token sent with the current request
+     */
+    public function verifyAdmin() {
+        return $this->verifyAdminToken(self::getAuthorizationHeader());
     }
     
     /**
@@ -339,17 +393,7 @@ class Auth {
      * Validate token and return user data
      */
     public function validateToken() {
-        // Get token from Authorization header (compatible with all environments)
-        $authHeader = '';
-        
-        if (function_exists('getallheaders')) {
-            $headers = getallheaders();
-            $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
-        } elseif (isset($_SERVER['HTTP_AUTHORIZATION'])) {
-            $authHeader = $_SERVER['HTTP_AUTHORIZATION'];
-        } elseif (isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
-            $authHeader = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
-        }
+        $authHeader = self::getAuthorizationHeader();
         
         if (empty($authHeader)) {
             return false;

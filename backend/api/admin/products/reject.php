@@ -59,7 +59,7 @@ try {
     // Create notification for supplier
     $reason = $input['reason'] ?? 'Your product did not meet our quality standards.';
     $stmt = $db->prepare("
-        INSERT INTO notifications (user_id, type, title, message, is_read, created_at)
+        INSERT INTO notifications (user_id, notification_type, title, message, is_read, created_at)
         VALUES (:user_id, 'PRODUCT_REJECTED', 'Product Rejected', :message, 0, NOW())
     ");
     $message = 'Your product "' . $product['product_name'] . '" has been rejected. Reason: ' . $reason;

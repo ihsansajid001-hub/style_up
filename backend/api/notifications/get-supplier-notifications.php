@@ -25,7 +25,7 @@ try {
     $auth = new Auth();
     $payload = $auth->verifyToken($token);
     
-    if (!$payload || $payload['type'] !== 'supplier') {
+    if (!$payload || $payload['role'] !== 'SUPPLIER') {
         Response::error('Invalid or expired token', 401);
     }
     
@@ -48,7 +48,7 @@ try {
     // Types: SUPPLIER_APPROVED, PRODUCT_APPROVED, PRODUCT_REJECTED, ORDER_PLACED, ORDER_UPDATED, PRODUCT_RESTORED
     $sql = "SELECT 
                 n.notification_id,
-                n.type,
+                n.notification_type,
                 n.title,
                 n.message,
                 n.is_read,
@@ -61,11 +61,12 @@ try {
             LEFT JOIN orders o ON n.order_id = o.order_id
             LEFT JOIN products p ON n.product_id = p.product_id
             WHERE n.user_id = :user_id
-            AND n.type IN (
+            AND n.notification_type IN (
                 'SUPPLIER_APPROVED',
                 'PRODUCT_APPROVED', 
                 'PRODUCT_REJECTED',
                 'PRODUCT_RESTORED',
+                'PRODUCT_DELETED',
                 'ORDER_PLACED',
                 'ORDER_UPDATED',
                 'ORDER_CANCELLED',
@@ -82,18 +83,18 @@ try {
     // Format notifications for frontend
     $formattedNotifications = array_map(function($notif) {
         $type = 'alert';
-        if (strpos($notif['type'], 'ORDER') !== false) {
+        if (strpos($notif['notification_type'], 'ORDER') !== false) {
             $type = 'order';
-        } elseif (strpos($notif['type'], 'PRODUCT') !== false) {
+        } elseif (strpos($notif['notification_type'], 'PRODUCT') !== false) {
             $type = 'product';
-        } elseif (strpos($notif['type'], 'APPROVED') !== false) {
+        } elseif (strpos($notif['notification_type'], 'APPROVED') !== false) {
             $type = 'review';
         }
         
         return [
             'id' => (string)$notif['notification_id'],
             'type' => $type,
-            'title' => $notif['title'],
+            'title' => $notif['title'] ?? ucwords(strtolower(str_replace('_', ' ', $notif['notification_type']))),
             'message' => $notif['message'],
             'timestamp' => $notif['created_at'],
             'read' => (bool)$notif['is_read'],
@@ -110,11 +111,12 @@ try {
                  FROM notifications 
                  WHERE user_id = :user_id 
                  AND is_read = 0
-                 AND type IN (
+                 AND notification_type IN (
                      'SUPPLIER_APPROVED',
                      'PRODUCT_APPROVED', 
                      'PRODUCT_REJECTED',
                      'PRODUCT_RESTORED',
+                'PRODUCT_DELETED',
                      'ORDER_PLACED',
                      'ORDER_UPDATED',
                      'ORDER_CANCELLED',

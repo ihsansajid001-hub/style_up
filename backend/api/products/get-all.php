@@ -52,8 +52,9 @@ try {
     }
     
     if ($search) {
-        $sql .= " AND (p.product_name LIKE :search OR p.description LIKE :search)";
-        $params[':search'] = "%$search%";
+        $sql .= " AND (p.product_name LIKE :search_name OR p.description LIKE :search_desc)";
+        $params[':search_name'] = "%$search%";
+        $params[':search_desc'] = "%$search%";
     }
     
     $sql .= " ORDER BY p.created_at DESC LIMIT :limit OFFSET :offset";

@@ -9,11 +9,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 $auth = new Auth();
-$userId = $auth->verifyToken($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+$payload = $auth->verifyToken(Auth::getAuthorizationHeader());
 
-if (!$userId) {
+if (!$payload || $payload['type'] !== 'user') {
     Response::unauthorized('Invalid or expired token');
 }
+
+$userId = $payload['user_id'];
 
 try {
     $db = Database::getInstance()->getConnection();
@@ -28,7 +30,7 @@ try {
     }
     
     // If supplier, get approval status
-    if ($user['role'] === 'supplier') {
+    if ($user['role'] === 'SUPPLIER') {
         $stmt = $db->prepare("SELECT supplier_id, business_name, approval_status FROM supplier WHERE user_id = :user_id");
         $stmt->execute(['user_id' => $userId]);
         $supplier = $stmt->fetch(PDO::FETCH_ASSOC);

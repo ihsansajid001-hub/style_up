@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 // Verify admin authentication
 $auth = new Auth();
-$adminData = $auth->verifyAdminToken($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+$adminData = $auth->verifyAdmin();
 
 if (!$adminData) {
     Response::unauthorized('Admin authentication required');
@@ -62,7 +62,7 @@ try {
     ], 'Supplier rejected and account removed');
     
 } catch (Exception $e) {
-    if (isset($db)) {
+    if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
     error_log("Reject supplier error: " . $e->getMessage());

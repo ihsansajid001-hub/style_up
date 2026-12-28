@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 // Verify admin authentication
 $auth = new Auth();
-$adminData = $auth->verifyAdminToken($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+$adminData = $auth->verifyAdmin();
 
 if (!$adminData) {
     Response::unauthorized('Admin authentication required');
@@ -42,7 +42,7 @@ try {
     }
     
     // Update approval status
-    $stmt = $db->prepare("UPDATE supplier SET approval_status = 'APPROVED', approved_at = NOW() 
+    $stmt = $db->prepare("UPDATE supplier SET approval_status = 'APPROVED', approval_date = NOW() 
                          WHERE supplier_id = :supplier_id");
     $stmt->execute(['supplier_id' => $input['supplier_id']]);
     
@@ -68,7 +68,7 @@ try {
     ], 'Supplier approved successfully');
     
 } catch (Exception $e) {
-    if (isset($db)) {
+    if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
     error_log("Approve supplier error: " . $e->getMessage());

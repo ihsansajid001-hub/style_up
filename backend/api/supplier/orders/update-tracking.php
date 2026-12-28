@@ -9,17 +9,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
 }
 
 try {
-    // Verify supplier token
-    $headers = getallheaders();
-    $token = $headers['Authorization'] ?? '';
-    $token = str_replace('Bearer ', '', $token);
-    
     $auth = new Auth();
-    $userData = $auth->verifyToken($token);
+    $userData = $auth->verifyToken(Auth::getAuthorizationHeader());
     
-    if (!$userData || $userData['role'] !== 'SUPPLIER') {
+    if (!$userData || $userData['role'] !== 'SUPPLIER' || !$userData['supplier_id']) {
         Response::error('Unauthorized - Supplier access required', 401);
     }
+    
+    $supplierId = $userData['supplier_id'];
+    $db = Database::getInstance()->getConnection();
     
     $data = json_decode(file_get_contents('php://input'), true);
     
@@ -27,60 +25,53 @@ try {
         Response::error('Order ID and tracking number are required', 400);
     }
     
-    $db = Database::getInstance()->getConnection();
-    
-    // Verify supplier owns products in this order
+    // The supplier must have at least one product in this order
     $stmt = $db->prepare("
-        SELECT s.id 
-        FROM suppliers s
-        INNER JOIN order_item oi ON s.id = oi.supplier_id
-        WHERE s.user_id = :user_id AND oi.order_id = :order_id
+        SELECT o.order_number, c.user_id as customer_user_id
+        FROM orders o
+        INNER JOIN customer c ON o.customer_id = c.customer_id
+        INNER JOIN order_item oi ON oi.order_id = o.order_id
+        INNER JOIN products p ON oi.product_id = p.product_id
+        WHERE o.order_id = :order_id AND p.supplier_id = :supplier_id
         LIMIT 1
     ");
-    $stmt->execute([
-        'user_id' => $userData['id'],
-        'order_id' => $data['orderId']
-    ]);
+    $stmt->execute(['order_id' => $data['orderId'], 'supplier_id' => $supplierId]);
+    $order = $stmt->fetch(PDO::FETCH_ASSOC);
     
-    if (!$stmt->fetch()) {
-        Response::error('Unauthorized - Order not found or access denied', 403);
+    if (!$order) {
+        Response::error('Order not found or access denied', 403);
     }
     
-    // Update tracking number
-    $stmt = $db->prepare("
-        UPDATE orders 
-        SET tracking_number = :tracking_number,
-            carrier = :carrier,
-            updated_at = NOW()
-        WHERE id = :order_id
-    ");
+    $db->beginTransaction();
     
+    $stmt = $db->prepare("
+        UPDATE orders SET tracking_number = :tracking_number, carrier = :carrier
+        WHERE order_id = :order_id
+    ");
     $stmt->execute([
         'tracking_number' => $data['trackingNumber'],
         'carrier' => $data['carrier'] ?? null,
         'order_id' => $data['orderId']
     ]);
     
-    // Create notification for customer
     $stmt = $db->prepare("
-        INSERT INTO notifications (user_id, type, title, message, created_at)
-        SELECT 
-            user_id,
-            'TRACKING_UPDATE',
-            'Tracking Number Added',
-            CONCAT('Tracking number ', :tracking_number, ' has been added to your order #', order_number),
-            NOW()
-        FROM orders
-        WHERE id = :order_id
+        INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at)
+        VALUES (:user_id, 'TRACKING_UPDATE', 'Tracking Number Added', :message, :order_id, 0, NOW())
     ");
     $stmt->execute([
-        'tracking_number' => $data['trackingNumber'],
+        'user_id' => $order['customer_user_id'],
+        'message' => "Tracking number {$data['trackingNumber']} has been added to your order #{$order['order_number']}",
         'order_id' => $data['orderId']
     ]);
+    
+    $db->commit();
     
     Response::success(null, 'Tracking number updated successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to update tracking number: ' . $e->getMessage(), 500);
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    error_log("Update tracking error: " . $e->getMessage());
+    Response::serverError('Failed to update tracking number');
 }
-?>

@@ -16,13 +16,13 @@ try {
     $auth = new Auth();
     $tokenData = $auth->verifyToken($token);
     
-    if (!$tokenData || $tokenData['type'] !== 'customer') {
+    if (!$tokenData || $tokenData['role'] !== 'CUSTOMER') {
         Response::error('Unauthorized', 401);
     }
     
     $db = Database::getInstance()->getConnection();
     
-    $sql = "SELECT w.*, p.product_name, p.price, p.image_url
+    $sql = "SELECT w.*, p.product_name, p.price, (SELECT image_url FROM product_images WHERE product_id = p.product_id AND is_primary = 1 LIMIT 1) as image_url
             FROM wishlist w
             JOIN products p ON w.product_id = p.product_id
             WHERE w.customer_id = :customer_id";

@@ -4,19 +4,9 @@
  * Records a payment transaction for an order
  */
 
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
-header('Access-Control-Allow-Credentials: true');
-header('Content-Type: application/json');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
-
-require_once '../../config/database.php';
-require_once '../../includes/Auth.class.php';
+require_once __DIR__ . '/../../config/cors.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/Auth.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -26,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 // Verify authentication
 $auth = new Auth();
-$user = $auth->verify();
+$user = $auth->validateToken();
 
 if (!$user) {
     http_response_code(401);

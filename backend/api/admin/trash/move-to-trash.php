@@ -27,13 +27,29 @@ try {
     }
     
     $db = Database::getInstance()->getConnection();
-    $admin_id = $tokenData['user_id'];
+    $admin_id = $tokenData['admin_id'];
+    
+    $item_type = $input['item_type'];
+    $item_id = $input['item_id'];
+    
+    if (!in_array($item_type, ['product', 'user', 'supplier'], true)) {
+        Response::error('Invalid item type', 400);
+    }
+    
+    // The trash table stores suppliers by their user_id
+    $trash_item_id = $item_id;
+    if ($item_type === 'supplier') {
+        $stmt = $db->prepare("SELECT user_id FROM supplier WHERE supplier_id = :supplier_id");
+        $stmt->execute(['supplier_id' => $item_id]);
+        $trash_item_id = $stmt->fetchColumn();
+        
+        if (!$trash_item_id) {
+            Response::error('Supplier not found', 404);
+        }
+    }
     
     // Start transaction
     $db->beginTransaction();
-    
-    $item_type = $input['item_type']; // 'product', 'user', 'supplier'
-    $item_id = $input['item_id'];
     
     // Insert into trash table
     $sql = "INSERT INTO trash (";
@@ -51,7 +67,7 @@ try {
     
     $stmt = $db->prepare($sql);
     $stmt->execute([
-        'item_id' => $item_id,
+        'item_id' => $trash_item_id,
         'admin_id' => $admin_id
     ]);
     

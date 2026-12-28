@@ -82,7 +82,7 @@ try {
         // Try to create customer profile if it doesn't exist
         try {
             // Get user details
-            $userSql = "SELECT username, email FROM users WHERE user_id = :user_id";
+            $userSql = "SELECT email FROM users WHERE user_id = :user_id";
             $userStmt = $db->prepare($userSql);
             $userStmt->bindParam(':user_id', $user_id);
             $userStmt->execute();
@@ -90,12 +90,11 @@ try {
             
             if ($userDetails) {
                 // Create customer profile
-                $createCustomerSql = "INSERT INTO customer (user_id, first_name, last_name, email, phone) 
-                                     VALUES (:user_id, :first_name, :last_name, :email, :phone)";
+                $createCustomerSql = "INSERT INTO customer (user_id, full_name, email, phone) 
+                                     VALUES (:user_id, :full_name, :email, :phone)";
                 $createCustomerStmt = $db->prepare($createCustomerSql);
                 $createCustomerStmt->bindParam(':user_id', $user_id);
-                $createCustomerStmt->bindValue(':first_name', $userDetails['username']);
-                $createCustomerStmt->bindValue(':last_name', '');
+                $createCustomerStmt->bindValue(':full_name', strstr($userDetails['email'], '@', true));
                 $createCustomerStmt->bindParam(':email', $userDetails['email']);
                 $createCustomerStmt->bindValue(':phone', '');
                 $createCustomerStmt->execute();
@@ -251,7 +250,7 @@ try {
             
             if ($supplier) {
                 // Create notification for supplier
-                $notifSql = "INSERT INTO notifications (user_id, type, title, message, order_id, is_read, created_at) 
+                $notifSql = "INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at) 
                              VALUES (:user_id, 'ORDER_PLACED', 'New Order Received', :message, :order_id, 0, NOW())";
                 $notifStmt = $db->prepare($notifSql);
                 $message = "New order #{$order_number} has been placed with your products!";
@@ -269,7 +268,7 @@ try {
     }
     
     // Create notification for customer
-    $notifSql = "INSERT INTO notifications (user_id, type, title, message, order_id, is_read, created_at) 
+    $notifSql = "INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at) 
                  VALUES (:user_id, 'ORDER_PLACED', 'Order Placed Successfully', :message, :order_id, 0, NOW())";
     $notifStmt = $db->prepare($notifSql);
     $message = "Your order #{$order_number} has been placed successfully!";

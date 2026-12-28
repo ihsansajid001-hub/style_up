@@ -65,7 +65,7 @@ try {
             $notificationMessage = "Your product \"{$product['product_name']}\" has been deleted by admin. Reason: {$reason}";
             
             $stmt = $db->prepare("
-                INSERT INTO notifications (user_id, type, title, message, created_at)
+                INSERT INTO notifications (user_id, notification_type, title, message, created_at)
                 VALUES (:user_id, 'PRODUCT_DELETED', 'Product Deleted by Admin', :message, NOW())
             ");
             $stmt->execute([
