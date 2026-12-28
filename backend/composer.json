@@ -1,0 +1,15 @@
+{
+    "name": "styleup/backend",
+    "description": "PHP API of the Style Up shop. The API itself has no dependencies, Composer is only needed for the tests.",
+    "type": "project",
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo_mysql": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}

@@ -107,3 +107,6 @@ composer.lock
 *.old
 *_backup.*
 *_old.*
+
+# PHPUnit
+.phpunit.cache/

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="tests/bootstrap.php" colors="true" cacheDirectory=".phpunit.cache">
+    <testsuites>
+        <testsuite name="unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="database">
+            <directory>tests/Database</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!-- The tests never touch the shop's own database -->
+        <env name="DB_NAME" value="style_up_test" force="true"/>
+        <env name="JWT_SECRET" value="only-for-the-automated-tests-0123456789" force="true"/>
+    </php>
+</phpunit>

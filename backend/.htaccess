@@ -22,6 +22,9 @@
     RewriteCond %{REMOTE_ADDR} !^(127\.|::1$)
     RewriteRule ^(?!index\.php$)[^/]+\.(php|html)$ - [F,L]
     
+    # Only PHP itself reads these folders
+    RewriteRule ^(config|database|includes|tests|vendor)(/|$) - [F,L,NC]
+    
     # Handle preflight OPTIONS requests immediately
     RewriteCond %{REQUEST_METHOD} OPTIONS
     RewriteRule ^(.*)$ $1 [R=200,L]
