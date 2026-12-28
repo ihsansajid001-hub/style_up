@@ -28,6 +28,7 @@ try {
     }
     
 } catch (Exception $e) {
-    Response::error('Login failed: ' . $e->getMessage(), 500);
+    error_log("Login failed: " . $e->getMessage());
+    Response::serverError('Login failed');
 }
 ?>

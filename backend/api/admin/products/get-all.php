@@ -74,6 +74,7 @@ try {
     Response::success($formattedProducts, 'Products retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve products: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve products: " . $e->getMessage());
+    Response::serverError('Failed to retrieve products');
 }
 ?>

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
+require_once __DIR__ . '/../../../includes/ProductInput.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
 require_once __DIR__ . '/../../../includes/ImageUpload.class.php';
 
@@ -22,7 +23,8 @@ try {
         Response::error('Unauthorized - Supplier access required', 401);
     }
     
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = json_decode(file_get_contents('php://input'), true) ?: [];
+    ProductInput::check($data);
     
     // Validate required fields
     if (empty($data['name']) || empty($data['price']) || empty($data['category_id']) || !isset($data['quantity'])) {
@@ -32,7 +34,7 @@ try {
     $db = Database::getInstance()->getConnection();
     
     // Get supplier ID
-    $stmt = $db->prepare("SELECT supplier_id FROM supplier WHERE user_id = :user_id");
+    $stmt = $db->prepare("SELECT supplier_id, approval_status FROM supplier WHERE user_id = :user_id");
     $stmt->execute(['user_id' => $userData['id']]);
     $supplier = $stmt->fetch();
     
@@ -40,11 +42,11 @@ try {
         Response::error('Supplier not found', 404);
     }
     
-    $supplierId = $supplier['supplier_id'];
+    if ($supplier['approval_status'] !== 'APPROVED') {
+        Response::forbidden('Your supplier account is not approved yet');
+    }
     
-    // Generate slug from name
-    $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $data['name'])));
-    $slug = $slug . '-' . time();
+    $supplierId = $supplier['supplier_id'];
     
     // Check and save images before touching the database (max 6 in total)
     $images = !empty($data['images']) && is_array($data['images']) ? $data['images'] : [];
@@ -76,11 +78,11 @@ try {
         INSERT INTO products (
             supplier_id, category_id, product_name, price, original_price, 
             discount_percentage, stock_quantity, description, status, 
-            approval_status, created_at
+            approval_status, color, size, created_at
         ) VALUES (
             :supplier_id, :category_id, :product_name, :price, :original_price,
             :discount_percentage, :stock_quantity, :description, :status,
-            :approval_status, NOW()
+            :approval_status, :color, :size, NOW()
         )
     ";
     
@@ -94,7 +96,9 @@ try {
         'discount_percentage' => $discountPercentage,
         'stock_quantity' => $data['quantity'],
         'description' => $data['description'] ?? '',
-        'status' => strtoupper($data['status'] ?? 'ACTIVE'),
+        'status' => ProductInput::status($data['status'] ?? 'ACTIVE'),
+        'color' => ProductInput::options($data['availableColors'] ?? null),
+        'size' => ProductInput::options($data['availableSizes'] ?? null),
         'approval_status' => 'PENDING' // Supplier products need admin approval
     ]);
     
@@ -156,6 +160,7 @@ try {
     }
     Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to create product: ' . $e->getMessage(), 500);
+    error_log("Failed to create product: " . $e->getMessage());
+    Response::serverError('Failed to create product');
 }
 ?>

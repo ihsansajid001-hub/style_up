@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
+require_once __DIR__ . '/../../../includes/ProductInput.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
 require_once __DIR__ . '/../../../includes/ImageUpload.class.php';
 
@@ -20,7 +21,8 @@ try {
         Response::error('Unauthorized', 401);
     }
     
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = json_decode(file_get_contents('php://input'), true) ?: [];
+    ProductInput::check($data);
     
     if (empty($data['id'])) {
         Response::error('Product ID is required', 400);
@@ -54,7 +56,7 @@ try {
     
     if (isset($data['status'])) {
         $updateFields[] = "status = :status";
-        $params['status'] = strtoupper($data['status']);
+        $params['status'] = ProductInput::status($data['status']);
     }
     
     if (isset($data['color'])) {
@@ -127,6 +129,7 @@ try {
     }
     Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to update product: ' . $e->getMessage(), 500);
+    error_log("Failed to update product: " . $e->getMessage());
+    Response::serverError('Failed to update product');
 }
 ?>

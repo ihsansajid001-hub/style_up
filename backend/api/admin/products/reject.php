@@ -74,6 +74,7 @@ try {
     ], 'Product rejected successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to reject product: ' . $e->getMessage(), 500);
+    error_log("Failed to reject product: " . $e->getMessage());
+    Response::serverError('Failed to reject product');
 }
 ?>

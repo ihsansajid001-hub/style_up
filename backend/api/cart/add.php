@@ -28,6 +28,10 @@ try {
         Response::error('Product ID is required', 400);
     }
     
+    if (filter_var($quantity, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]) === false) {
+        Response::error('Quantity must be between 1 and 1000', 400);
+    }
+    
     $db = Database::getInstance()->getConnection();
     
     // Get or create cart
@@ -59,6 +63,7 @@ try {
     Response::success(null, 'Item added to cart');
     
 } catch (Exception $e) {
-    Response::error('Failed to add to cart: ' . $e->getMessage(), 500);
+    error_log("Failed to add to cart: " . $e->getMessage());
+    Response::serverError('Failed to add to cart');
 }
 ?>

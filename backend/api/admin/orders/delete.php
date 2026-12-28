@@ -56,6 +56,7 @@ try {
     }
     Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to delete order: ' . $e->getMessage(), 500);
+    error_log("Failed to delete order: " . $e->getMessage());
+    Response::serverError('Failed to delete order');
 }
 ?>

@@ -68,6 +68,7 @@ try {
     Response::success(null, 'Category updated successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to update category: ' . $e->getMessage(), 500);
+    error_log("Failed to update category: " . $e->getMessage());
+    Response::serverError('Failed to update category');
 }
 ?>

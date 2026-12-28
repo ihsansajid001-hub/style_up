@@ -35,6 +35,7 @@ try {
     Response::success(['items' => $items], 'Cart retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve cart: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve cart: " . $e->getMessage());
+    Response::serverError('Failed to retrieve cart');
 }
 ?>

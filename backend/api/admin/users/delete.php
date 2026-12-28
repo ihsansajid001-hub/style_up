@@ -44,7 +44,7 @@ try {
         $stmt->execute(['user_id' => $userId]);
         
         if ($stmt->rowCount() === 0) {
-            throw new Exception('User not found');
+            throw new InvalidArgumentException('User not found');
         }
         
         $db->commit();
@@ -55,7 +55,10 @@ try {
         throw $e;
     }
     
+} catch (InvalidArgumentException $e) {
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to delete user: ' . $e->getMessage(), 500);
+    error_log("Failed to delete user: " . $e->getMessage());
+    Response::serverError('Failed to delete user');
 }
 ?>

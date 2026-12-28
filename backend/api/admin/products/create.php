@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
+require_once __DIR__ . '/../../../includes/ProductInput.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
 require_once __DIR__ . '/../../../includes/ImageUpload.class.php';
 
@@ -20,7 +21,8 @@ try {
         Response::error('Unauthorized', 401);
     }
     
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = json_decode(file_get_contents('php://input'), true) ?: [];
+    ProductInput::check($data);
     
     // Validate required fields
     if (empty($data['name']) || empty($data['price']) || empty($data['category'])) {
@@ -70,7 +72,7 @@ try {
         'price' => $data['price'],
         'stock_quantity' => $data['stock'] ?? 0,
         'description' => $data['description'] ?? '',
-        'status' => strtoupper($data['status'] ?? 'ACTIVE'),
+        'status' => ProductInput::status($data['status'] ?? 'ACTIVE'),
         'approval_status' => 'APPROVED', // Admin-created products are auto-approved
         'category_id' => $category['category_id'],
         'supplier_id' => $supplierId,
@@ -100,6 +102,7 @@ try {
     }
     Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to create product: ' . $e->getMessage(), 500);
+    error_log("Failed to create product: " . $e->getMessage());
+    Response::serverError('Failed to create product');
 }
 ?>

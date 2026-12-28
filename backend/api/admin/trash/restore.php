@@ -129,6 +129,7 @@ try {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
-    Response::error('Failed to restore item: ' . $e->getMessage(), 500);
+    error_log("Failed to restore item: " . $e->getMessage());
+    Response::serverError('Failed to restore item');
 }
 ?>

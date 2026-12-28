@@ -2,6 +2,8 @@
 require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
+require_once __DIR__ . '/../../../includes/ProductInput.class.php';
+require_once __DIR__ . '/../../../includes/ImageUpload.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
@@ -21,7 +23,8 @@ try {
         Response::error('Unauthorized - Supplier access required', 401);
     }
     
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = json_decode(file_get_contents('php://input'), true) ?: [];
+    ProductInput::check($data);
     
     if (empty($data['id'])) {
         Response::error('Product ID is required', 400);
@@ -35,6 +38,7 @@ try {
         FROM products p
         INNER JOIN supplier s ON p.supplier_id = s.supplier_id
         WHERE p.product_id = :product_id AND s.user_id = :user_id
+        AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.product_id = p.product_id AND t.restore_date IS NULL)
     ");
     $stmt->execute([
         'product_id' => $data['id'],
@@ -74,23 +78,68 @@ try {
     foreach ($allowedFields as $dbField => $dataField) {
         if (array_key_exists($dataField, $data)) {
             $updates[] = "$dbField = :$dbField";
-            $params[$dbField] = $dbField === 'status' ? strtoupper($data[$dataField]) : $data[$dataField];
+            $params[$dbField] = $dbField === 'status' ? ProductInput::status($data[$dataField]) : $data[$dataField];
         }
     }
     
-    if (empty($updates)) {
+    foreach (['color' => 'availableColors', 'size' => 'availableSizes'] as $dbField => $dataField) {
+        if (isset($data[$dataField])) {
+            $updates[] = "$dbField = :$dbField";
+            $params[$dbField] = ProductInput::options($data[$dataField]);
+        }
+    }
+    
+    // The complete new list of images, the first one is the main image
+    $images = null;
+    if (isset($data['images']) && is_array($data['images'])) {
+        if (count($data['images']) > 6) {
+            Response::error('Maximum 6 images allowed per product', 400);
+        }
+        $images = array_map(function ($image) {
+            return ImageUpload::toUrl($image);
+        }, array_values($data['images']));
+    }
+    
+    if (empty($updates) && $images === null) {
         Response::error('No fields to update', 400);
     }
     
     $updates[] = "updated_at = NOW()";
     
+    $db->beginTransaction();
+    
     $query = "UPDATE products SET " . implode(', ', $updates) . " WHERE product_id = :id";
     $stmt = $db->prepare($query);
     $stmt->execute($params);
     
+    if ($images !== null) {
+        $db->prepare("DELETE FROM product_images WHERE product_id = :product_id")->execute(['product_id' => $data['id']]);
+        $stmt = $db->prepare("INSERT INTO product_images (product_id, image_url, is_primary, display_order)
+                              VALUES (:product_id, :image_url, :is_primary, :display_order)");
+        foreach ($images as $index => $url) {
+            $stmt->execute([
+                'product_id' => $data['id'],
+                'image_url' => $url,
+                'is_primary' => $index === 0 ? 1 : 0,
+                'display_order' => $index + 1
+            ]);
+        }
+    }
+    
+    $db->commit();
+    
     Response::success(null, 'Product updated successfully');
     
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to update product: ' . $e->getMessage(), 500);
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    error_log("Failed to update product: " . $e->getMessage());
+    Response::serverError('Failed to update product');
 }
 ?>

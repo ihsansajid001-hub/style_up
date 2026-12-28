@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/Env.class.php';
 
 class Auth {
     private $db;
@@ -181,8 +182,8 @@ class Auth {
         try {
             // Get user from users table
             $sql = "SELECT u.*, 
-                           c.customer_id, c.full_name as customer_name,
-                           s.supplier_id, s.business_name, s.approval_status
+                           c.customer_id, c.full_name as customer_name, c.phone,
+                           s.supplier_id, s.business_name, s.approval_status, s.contact
                     FROM users u
                     LEFT JOIN customer c ON u.user_id = c.user_id
                     LEFT JOIN supplier s ON u.user_id = s.user_id

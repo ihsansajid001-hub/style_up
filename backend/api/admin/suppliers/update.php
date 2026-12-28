@@ -104,6 +104,7 @@ try {
     Response::success(['id' => $data['id']], 'Supplier updated successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to update supplier: ' . $e->getMessage(), 500);
+    error_log("Failed to update supplier: " . $e->getMessage());
+    Response::serverError('Failed to update supplier');
 }
 ?>

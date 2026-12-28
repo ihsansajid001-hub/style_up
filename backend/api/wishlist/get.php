@@ -34,6 +34,7 @@ try {
     Response::success(['items' => $items], 'Wishlist retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve wishlist: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve wishlist: " . $e->getMessage());
+    Response::serverError('Failed to retrieve wishlist');
 }
 ?>

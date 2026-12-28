@@ -63,6 +63,7 @@ try {
     Response::success($products, 'Pending products retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve pending products: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve pending products: " . $e->getMessage());
+    Response::serverError('Failed to retrieve pending products');
 }
 ?>

@@ -55,12 +55,16 @@ try {
             p.approval_status,
             p.sales_count as sales,
             p.created_at,
+            p.category_id,
+            p.color,
+            p.size,
             c.category_name as category,
             pi.image_url as image
         FROM products p
         LEFT JOIN category c ON p.category_id = c.category_id
         LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
         WHERE p.supplier_id = :supplier_id
+          AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.product_id = p.product_id AND t.restore_date IS NULL)
         ORDER BY p.created_at DESC
     ";
     
@@ -69,7 +73,11 @@ try {
     $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Convert numeric strings to actual numbers
+    $imageStmt = $db->prepare("SELECT image_url FROM product_images WHERE product_id = :product_id ORDER BY is_primary DESC, display_order");
+    
     foreach ($products as &$product) {
+        $imageStmt->execute(['product_id' => $product['id']]);
+        $product['images'] = $imageStmt->fetchAll(PDO::FETCH_COLUMN);
         $product['id'] = (int)$product['id'];
         $product['price'] = (float)$product['price'];
         $product['original_price'] = $product['original_price'] ? (float)$product['original_price'] : null;
@@ -81,6 +89,7 @@ try {
     Response::success($products, 'Products retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve products: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve products: " . $e->getMessage());
+    Response::serverError('Failed to retrieve products');
 }
 ?>

@@ -86,7 +86,7 @@ try {
         $stmt->execute(['product_id' => $productId]);
         
         if ($stmt->rowCount() === 0) {
-            throw new Exception('Product not found');
+            throw new InvalidArgumentException('Product not found');
         }
         
         $db->commit();
@@ -101,7 +101,10 @@ try {
         throw $e;
     }
     
+} catch (InvalidArgumentException $e) {
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to delete product: ' . $e->getMessage(), 500);
+    error_log("Failed to delete product: " . $e->getMessage());
+    Response::serverError('Failed to delete product');
 }
 ?>

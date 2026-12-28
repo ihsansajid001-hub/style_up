@@ -61,6 +61,7 @@ try {
     Response::success($formattedCategories, 'Categories retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve categories: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve categories: " . $e->getMessage());
+    Response::serverError('Failed to retrieve categories');
 }
 ?>

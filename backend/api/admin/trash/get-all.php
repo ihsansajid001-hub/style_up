@@ -134,13 +134,15 @@ try {
             'email' => $item['email'] ?? null,
             'category' => $item['category'] ?? null,
             'deletedAt' => date('Y-m-d H:i:s', strtotime($item['delete_date'])),
-            'deletedBy' => $item['deleted_by_email'] ?? 'Admin'
+            // Only suppliers can delete without an admin, and only their own products
+            'deletedBy' => $item['deleted_by_email'] ?? ($item['item_type'] === 'product' ? 'Supplier' : 'Admin')
         ];
     }, $trashItems);
     
     Response::success($formattedItems, 'Trash items retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve trash items: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve trash items: " . $e->getMessage());
+    Response::serverError('Failed to retrieve trash items');
 }
 ?>

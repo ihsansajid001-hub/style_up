@@ -133,6 +133,6 @@ try {
     
 } catch (Exception $e) {
     error_log("Get supplier notifications error: " . $e->getMessage());
-    Response::error('Failed to retrieve notifications: ' . $e->getMessage(), 500);
+    Response::serverError('Failed to retrieve notifications');
 }
 ?>

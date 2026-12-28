@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/ImageUpload.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);
@@ -48,6 +49,14 @@ try {
         $params['phone'] = $phone === '' ? null : $phone;
     }
     
+    // A new picture as data URL, or an empty value to remove it
+    $picture = null;
+    if (array_key_exists('avatar', $input)) {
+        $picture = $input['avatar'] ? ImageUpload::toUrl($input['avatar'], 'profile') : null;
+        $updates[] = "profile_picture = :picture";
+        $params['picture'] = $picture;
+    }
+    
     if (empty($updates)) {
         Response::error('No fields to update', 400);
     }
@@ -55,8 +64,16 @@ try {
     $stmt = $db->prepare("UPDATE $table SET " . implode(', ', $updates) . " WHERE user_id = :user_id");
     $stmt->execute($params);
     
-    Response::success(null, 'Profile updated successfully');
+    // The login and the admin screens read the picture from the users table
+    if (array_key_exists('avatar', $input)) {
+        $db->prepare("UPDATE users SET profile_picture = :picture WHERE user_id = :user_id")
+            ->execute(['picture' => $picture, 'user_id' => $userData['user_id']]);
+    }
     
+    Response::success(array_key_exists('avatar', $input) ? ['avatar' => $picture] : null, 'Profile updated successfully');
+    
+} catch (InvalidArgumentException $e) {
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
     error_log("Update profile error: " . $e->getMessage());
     Response::serverError('Failed to update profile');

@@ -140,5 +140,5 @@ try {
     
 } catch (Exception $e) {
     error_log("Dashboard stats error: " . $e->getMessage());
-    Response::error('Failed to fetch dashboard statistics: ' . $e->getMessage(), 500);
+    Response::serverError('Failed to fetch dashboard statistics');
 }

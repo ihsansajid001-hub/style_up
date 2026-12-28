@@ -49,6 +49,7 @@ try {
     Response::success(null, 'Category deleted successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to delete category: ' . $e->getMessage(), 500);
+    error_log("Failed to delete category: " . $e->getMessage());
+    Response::serverError('Failed to delete category');
 }
 ?>

@@ -50,7 +50,7 @@ try {
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'message' => 'Authentication error: ' . $e->getMessage()
+        'message' => 'Authentication error'
     ]);
     exit();
 }
@@ -125,7 +125,6 @@ try {
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'message' => 'Failed to set default payment method',
-        'error' => $e->getMessage()
+        'message' => 'Failed to set default payment method'
     ]);
 }

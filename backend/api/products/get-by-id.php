@@ -24,7 +24,7 @@ try {
             FROM products p
             LEFT JOIN category c ON p.category_id = c.category_id
             LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
-            WHERE p.product_id = :product_id";
+            WHERE p.product_id = :product_id AND p.status = 'ACTIVE' AND p.approval_status = 'APPROVED'";
     
     $stmt = $db->prepare($sql);
     $stmt->bindParam(':product_id', $product_id, PDO::PARAM_INT);
@@ -53,6 +53,7 @@ try {
     Response::success($product, 'Product retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve product: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve product: " . $e->getMessage());
+    Response::serverError('Failed to retrieve product');
 }
 ?>

@@ -23,5 +23,6 @@ try {
     Response::success(['message' => 'Wishlist cleared']);
     
 } catch (Exception $e) {
-    Response::error('Server error: ' . $e->getMessage(), 500);
+    error_log("Server error: " . $e->getMessage());
+    Response::serverError('Server error');
 }

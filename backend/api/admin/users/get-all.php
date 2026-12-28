@@ -78,6 +78,7 @@ try {
     Response::success($formattedCustomers, 'Customers retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve users: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve users: " . $e->getMessage());
+    Response::serverError('Failed to retrieve users');
 }
 ?>

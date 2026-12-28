@@ -94,6 +94,7 @@ try {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
-    Response::error('Failed to move item to trash: ' . $e->getMessage(), 500);
+    error_log("Failed to move item to trash: " . $e->getMessage());
+    Response::serverError('Failed to move item to trash');
 }
 ?>

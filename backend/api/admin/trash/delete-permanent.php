@@ -98,6 +98,7 @@ try {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
-    Response::error('Failed to delete item: ' . $e->getMessage(), 500);
+    error_log("Failed to delete item: " . $e->getMessage());
+    Response::serverError('Failed to delete item');
 }
 ?>

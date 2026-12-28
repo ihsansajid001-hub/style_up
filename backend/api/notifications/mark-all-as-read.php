@@ -50,6 +50,6 @@ try {
     
 } catch (Exception $e) {
     error_log("Mark all notifications as read error: " . $e->getMessage());
-    Response::error('Failed to mark notifications as read: ' . $e->getMessage(), 500);
+    Response::serverError('Failed to mark notifications as read');
 }
 ?>

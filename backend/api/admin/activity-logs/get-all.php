@@ -50,5 +50,5 @@ try {
     
 } catch (Exception $e) {
     error_log("Get activity logs error: " . $e->getMessage());
-    Response::error('Failed to retrieve activity logs: ' . $e->getMessage(), 500);
+    Response::serverError('Failed to retrieve activity logs');
 }

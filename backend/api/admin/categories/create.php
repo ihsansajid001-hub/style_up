@@ -56,6 +56,7 @@ try {
     Response::success(['id' => $db->lastInsertId(), 'name' => $data['name']], 'Category created successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to create category: ' . $e->getMessage(), 500);
+    error_log("Failed to create category: " . $e->getMessage());
+    Response::serverError('Failed to create category');
 }
 ?>

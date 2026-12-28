@@ -68,6 +68,7 @@ try {
     Response::success($formattedSuppliers, 'Suppliers retrieved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to retrieve suppliers: ' . $e->getMessage(), 500);
+    error_log("Failed to retrieve suppliers: " . $e->getMessage());
+    Response::serverError('Failed to retrieve suppliers');
 }
 ?>

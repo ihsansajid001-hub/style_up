@@ -123,6 +123,6 @@ try {
         $db->rollBack();
     }
     error_log("Add images error: " . $e->getMessage());
-    Response::serverError('Failed to upload images: ' . $e->getMessage());
+    Response::serverError('Failed to upload images');
 }
 ?>

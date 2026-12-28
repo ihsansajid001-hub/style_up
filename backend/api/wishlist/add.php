@@ -64,8 +64,8 @@ try {
     
 } catch (PDOException $e) {
     error_log("Wishlist DB Error: " . $e->getMessage());
-    Response::error('Database error: ' . $e->getMessage(), 500);
+    Response::serverError('Database error');
 } catch (Exception $e) {
     error_log("Wishlist Error: " . $e->getMessage());
-    Response::error('Server error: ' . $e->getMessage(), 500);
+    Response::serverError('Server error');
 }

@@ -30,6 +30,12 @@ try {
     
     // Validate rating (1-5 stars)
     $rating = intval($data['rating']);
+    $comment = trim((string)($data['comment'] ?? $data['review_text'] ?? ''));
+    
+    if (strlen($comment) > 5000) {
+        Response::error('Your review is too long', 400);
+    }
+    
     if ($rating < 1 || $rating > 5) {
         Response::error('Rating must be between 1 and 5 stars', 400);
     }
@@ -46,7 +52,7 @@ try {
     }
     
     // Check if product exists
-    $stmt = $db->prepare("SELECT product_id FROM products WHERE product_id = :product_id");
+    $stmt = $db->prepare("SELECT product_id FROM products WHERE product_id = :product_id AND status = 'ACTIVE' AND approval_status = 'APPROVED'");
     $stmt->execute(['product_id' => $data['product_id']]);
     if (!$stmt->fetch()) {
         Response::error('Product not found', 404);
@@ -76,8 +82,8 @@ try {
         'customer_id' => $customer['customer_id'],
         'product_id' => $data['product_id'],
         'rating' => $rating,
-        'comment' => $data['comment'] ?? null,
-        'review_text' => $data['review_text'] ?? $data['comment'] ?? null
+        'comment' => $comment === '' ? null : $comment,
+        'review_text' => $comment === '' ? null : $comment
     ]);
     
     $reviewId = $db->lastInsertId();
@@ -89,6 +95,6 @@ try {
     
 } catch (Exception $e) {
     error_log("Add review error: " . $e->getMessage());
-    Response::serverError('Failed to submit review: ' . $e->getMessage());
+    Response::serverError('Failed to submit review');
 }
 ?>

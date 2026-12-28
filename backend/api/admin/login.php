@@ -29,6 +29,7 @@ try {
     }
     
 } catch (Exception $e) {
-    Response::error('Admin login failed: ' . $e->getMessage(), 500);
+    error_log("Admin login failed: " . $e->getMessage());
+    Response::serverError('Admin login failed');
 }
 ?>

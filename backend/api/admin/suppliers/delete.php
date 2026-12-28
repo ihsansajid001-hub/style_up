@@ -38,7 +38,7 @@ try {
         $supplier = $stmt->fetch();
         
         if (!$supplier) {
-            throw new Exception('Supplier not found');
+            throw new InvalidArgumentException('Supplier not found');
         }
         
         // Move to trash (soft delete)
@@ -64,7 +64,10 @@ try {
         throw $e;
     }
     
+} catch (InvalidArgumentException $e) {
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to delete supplier: ' . $e->getMessage(), 500);
+    error_log("Failed to delete supplier: " . $e->getMessage());
+    Response::serverError('Failed to delete supplier');
 }
 ?>

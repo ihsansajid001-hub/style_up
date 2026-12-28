@@ -36,7 +36,7 @@ try {
         $stmt = $db->prepare("SELECT user_id FROM users WHERE email = :email");
         $stmt->execute(['email' => $data['email']]);
         if ($stmt->fetch()) {
-            throw new Exception('Email already registered');
+            throw new InvalidArgumentException('Email already registered');
         }
         
         // Create user account
@@ -83,7 +83,10 @@ try {
         throw $e;
     }
     
+} catch (InvalidArgumentException $e) {
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
-    Response::error('Failed to create supplier: ' . $e->getMessage(), 500);
+    error_log("Failed to create supplier: " . $e->getMessage());
+    Response::serverError('Failed to create supplier');
 }
 ?>

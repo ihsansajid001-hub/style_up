@@ -110,6 +110,7 @@ try {
     Response::success(['id' => $data['id']], 'User updated successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to update user: ' . $e->getMessage(), 500);
+    error_log("Failed to update user: " . $e->getMessage());
+    Response::serverError('Failed to update user');
 }
 ?>

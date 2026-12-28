@@ -76,6 +76,7 @@ try {
     ], 'Product approved successfully');
     
 } catch (Exception $e) {
-    Response::error('Failed to approve product: ' . $e->getMessage(), 500);
+    error_log("Failed to approve product: " . $e->getMessage());
+    Response::serverError('Failed to approve product');
 }
 ?>
