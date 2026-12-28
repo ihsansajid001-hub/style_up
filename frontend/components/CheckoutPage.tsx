@@ -5,7 +5,6 @@ import { useAuth } from '../lib/auth-context';
 import { useCart } from '../lib/cart-context';
 import { toast } from 'sonner';
 import { addOrder, type OrderItem } from '../lib/data-store';
-import { createOrder as createOrderInHistory } from '../lib/real-orders';
 import { createOrder } from '../lib/order-api-service';
 import { 
   getAllPaymentMethods, 
@@ -55,7 +54,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<SavedPaymentMethod | null>(null);
   const [savedPaymentMethods, setSavedPaymentMethods] = useState<SavedPaymentMethod[]>([]);
   const [orderNumber, setOrderNumber] = useState('');
-  const [isLoadingPaymentMethods, setIsLoadingPaymentMethods] = useState(false);
+  const [, setIsLoadingPaymentMethods] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [cardDetails, setCardDetails] = useState({
@@ -187,6 +186,8 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   };
 
   const handlePlaceOrder = async () => {
+    if (!user) return;
+
     if (!selectedAddress) {
       toast.error('Please select a delivery address');
       return;
@@ -261,8 +262,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
             await createPayment({
               order_id: orderId,
               payment_method_id: paymentMethodId,
-              subtotal: total,
-              payment_status: 'COMPLETED'
+              subtotal: Number(response.data.total_amount)
             });
           } catch (error) {
             console.error('Failed to create payment record:', error);
@@ -280,22 +280,17 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
           total: item.price * item.quantity
         }));
 
-        const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        const shipping = 15.00;
-        const tax = subtotal * 0.0875;
-        const orderTotal = subtotal + shipping + tax;
-
         const newOrder = {
-          id: 'ord_' + Date.now(),
+          id: String(orderId),
           orderNumber: orderNumber,
           date: new Date().toISOString(),
           status: 'pending' as const,
           paymentStatus: 'paid' as const,
           items: orderItems,
-          subtotal,
+          subtotal: total,
           shipping,
           tax,
-          total: orderTotal,
+          total: Number(response.data.total_amount),
           shippingAddress: {
             fullName: user.name,
             phone: user.phone || '',
@@ -310,29 +305,6 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
         };
 
         addOrder(newOrder);
-        createOrderInHistory({
-          userId: user.id,
-          items: items.map(item => ({
-            id: item.id.toString(),
-            name: item.name,
-            price: item.price,
-            quantity: item.quantity,
-            image: item.image,
-            size: item.selectedSize,
-            color: item.selectedColor
-          })),
-          total: orderTotal,
-          status: 'pending',
-          paymentStatus: 'paid',
-          shippingAddress: {
-            name: user.name,
-            address: selectedAddress.address_line,
-            city: selectedAddress.city,
-            zipCode: selectedAddress.postal_code,
-            phone: user.phone || ''
-          }
-        });
-        
         setOrderNumber(orderNumber);
         clearCart();
         setStep(3);
@@ -483,7 +455,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                                 >
                                   {address.city}, {address.state}
                                 </span>
-                                {address.is_default && (
+                                {!!address.is_default && (
                                   <span className="px-2 py-1 text-xs rounded-full bg-primary/10 text-primary">
                                     Default
                                   </span>
@@ -728,7 +700,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                                     >
                                       {getPaymentTypeLabel(method.payment_type)}
                                     </span>
-                                    {method.is_default && (
+                                    {!!method.is_default && (
                                       <span className="flex items-center space-x-1 px-2 py-0.5 text-xs rounded-full bg-primary/10 text-primary">
                                         <Star className="w-3 h-3 fill-current" />
                                         <span>Default</span>
@@ -1112,8 +1084,8 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   className="text-muted-foreground mb-8"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 >
-                  Thank you for your purchase. Your order has been received and is being processed.
-                  You will receive a confirmation email shortly.
+                  Thank you for your purchase. Your order {orderNumber} has been received.
+                  You can follow it in your order history.
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-4 justify-center">

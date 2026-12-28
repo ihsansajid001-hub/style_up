@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingCart, Heart, Star, Truck, RefreshCw, Shield, ChevronLeft, ChevronRight, Minus, Plus, Check, Package, AlertCircle } from 'lucide-react';
+import { ShoppingCart, Heart, Star, Truck, RefreshCw, Shield, ChevronLeft, ChevronRight, Minus, Plus, Check, Package } from 'lucide-react';
 import { Product } from '../lib/mock-data';
 import { useCart } from '../lib/cart-context';
 import { useAuth } from '../lib/auth-context';

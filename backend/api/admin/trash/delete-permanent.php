@@ -52,7 +52,10 @@ try {
         $deleteStmt = $db->prepare($deleteSql);
         $deleteStmt->execute(['item_id' => $trashItem['product_id']]);
     } elseif ($trashItem['order_id']) {
-        // Delete order items first
+        // Delete the payment and items first, the database refuses to delete the order otherwise
+        $deletePayment = $db->prepare("DELETE FROM payment WHERE order_id = :item_id");
+        $deletePayment->execute(['item_id' => $trashItem['order_id']]);
+        
         $deleteItemsSql = "DELETE FROM order_item WHERE order_id = :item_id";
         $deleteItemsStmt = $db->prepare($deleteItemsSql);
         $deleteItemsStmt->execute(['item_id' => $trashItem['order_id']]);

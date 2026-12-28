@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
+require_once __DIR__ . '/../../../includes/OrderStatus.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Response::error('Method not allowed', 405);
@@ -68,9 +69,7 @@ try {
         }
     } elseif ($trashItem['order_id']) {
         // Restore order
-        $updateSql = "UPDATE orders SET status = 'PENDING' WHERE order_id = :item_id";
-        $updateStmt = $db->prepare($updateSql);
-        $updateStmt->execute(['item_id' => $trashItem['order_id']]);
+        OrderStatus::change($db, $trashItem['order_id'], 'PENDING');
         
         // Get customer info and send notification
         $customerSql = "SELECT c.user_id, o.order_number 
@@ -121,6 +120,11 @@ try {
         'trash_id' => $input['trash_id']
     ], 'Item restored successfully');
     
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();

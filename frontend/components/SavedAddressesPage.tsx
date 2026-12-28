@@ -202,7 +202,7 @@ export function SavedAddressesPage() {
               animate={{ opacity: 1, y: 0 }}
               className="bg-card rounded-2xl p-6 border border-border relative group hover:shadow-lg transition-shadow"
             >
-              {address.is_default && (
+              {!!address.is_default && (
                 <div className="absolute top-4 right-4">
                   <div className="flex items-center space-x-1 px-3 py-1 bg-primary/10 text-primary rounded-full text-xs font-medium">
                     <Star className="w-3 h-3 fill-current" />

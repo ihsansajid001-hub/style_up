@@ -24,7 +24,6 @@ export function Navbar({ currentPage, onNavigate }: NavbarProps) {
   const [shopCategories, setShopCategories] = useState<Array<{ name: string; slug: string; path: string }>>([]);
 
   // Check if user is a supplier
-  const isSupplier = user?.accountType === 'supplier';
 
   // Load categories from database
   useEffect(() => {

@@ -3,8 +3,6 @@
  * Ensures all dashboards (Admin, Supplier, Public) stay in sync with the database
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
-
 // Event emitter for cross-component updates
 type ProductEventType = 'product-created' | 'product-updated' | 'product-deleted' | 'product-approved' | 'product-rejected';
 type ProductEventListener = (data: any) => void;

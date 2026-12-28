@@ -2,26 +2,20 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Search, 
-  Filter, 
   Eye, 
-  Edit,
   Trash2,
   Download,
   Package,
   Truck,
-  CheckCircle,
   XCircle,
-  Clock,
-  ChevronRight,
   Calendar,
-  DollarSign,
   User,
   MapPin,
   Phone
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { getOrders, updateOrder, deleteOrder, Order } from '../../lib/data-store';
-import { addToTrash } from '../../lib/trash-manager';
+import type { Order } from '../../lib/data-store';
+import { getAllOrders, updateOrderStatus, deleteOrder } from '../../lib/admin-api-service';
 import { getStatusColor, getPaymentStatusColor } from '../../lib/orders-data';
 
 export function OrderManagement() {
@@ -35,9 +29,12 @@ export function OrderManagement() {
     loadOrders();
   }, []);
 
-  const loadOrders = () => {
-    const allOrders = getOrders();
-    setOrders(allOrders);
+  const loadOrders = async () => {
+    try {
+      setOrders(await getAllOrders());
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to load orders');
+    }
   };
 
   // Filter orders
@@ -53,7 +50,13 @@ export function OrderManagement() {
   });
 
   // Handle status update
-  const handleStatusUpdate = (orderId: string, newStatus: Order['status']) => {
+  const handleStatusUpdate = async (orderId: string, newStatus: Order['status']) => {
+    try {
+      await updateOrderStatus(orderId, newStatus);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update order status');
+      return;
+    }
     setOrders(orders.map(order => 
       order.id === orderId ? { ...order, status: newStatus } : order
     ));
@@ -65,20 +68,17 @@ export function OrderManagement() {
   };
 
   // Handle delete order
-  const handleDeleteOrder = (orderId: string) => {
-    if (confirm('Are you sure you want to delete this order?')) {
-      const orderToDelete = orders.find(order => order.id === orderId);
-      if (orderToDelete) {
-        // Add to trash
-        addToTrash({
-          id: orderToDelete.id,
-          type: 'order',
-          name: `Order ${orderToDelete.orderNumber}`,
-          email: orderToDelete.shippingAddress.fullName,
-          originalData: orderToDelete,
-        });
+  const handleDeleteOrder = async (orderId: string) => {
+    if (confirm('Are you sure you want to delete this order? It will be cancelled and moved to the trash.')) {
+      try {
+        await deleteOrder(orderId);
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to delete order');
+        return;
       }
-      setOrders(orders.filter(order => order.id !== orderId));
+      setOrders(orders.map(order =>
+        order.id === orderId ? { ...order, status: 'cancelled' as const } : order
+      ));
       setSelectedOrder(null);
       toast.success('Order moved to trash');
     }
@@ -522,6 +522,7 @@ export function OrderManagement() {
                       <option value="shipped">Shipped</option>
                       <option value="delivered">Delivered</option>
                       <option value="cancelled">Cancelled</option>
+                      <option value="refunded">Refunded</option>
                     </select>
                   </div>
 

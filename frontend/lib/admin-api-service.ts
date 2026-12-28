@@ -1,5 +1,7 @@
 // Admin API Service - Connects to real backend database
 import { productSyncService } from './product-sync-service';
+import type { Order } from './data-store';
+import { toOrder } from './order-mapper';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
 
@@ -21,9 +23,9 @@ const getAdminToken = (): string | null => {
 const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
   const token = getAdminToken();
   
-  const headers: HeadersInit = {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options.headers || {}),
+    ...(options.headers as Record<string, string> | undefined),
   };
   
   if (token) {
@@ -201,15 +203,23 @@ export const rejectSupplier = async (supplierId: string) => {
 // ORDER MANAGEMENT APIs
 // ============================================
 
-export const getAllOrders = async () => {
-  const response = await apiRequest('/admin/orders/get-all.php');
-  return response.data;
+export const getAllOrders = async (): Promise<Order[]> => {
+  const response = await apiRequest('/orders/get-all.php');
+
+  return response.data.orders.map(toOrder);
 };
 
 export const updateOrderStatus = async (orderId: string, status: string) => {
-  const response = await apiRequest('/admin/orders/update-status.php', {
+  const response = await apiRequest('/orders/update-status.php', {
     method: 'PUT',
-    body: JSON.stringify({ orderId, status }),
+    body: JSON.stringify({ order_id: orderId, status }),
+  });
+  return response.data;
+};
+
+export const deleteOrder = async (orderId: string) => {
+  const response = await apiRequest(`/admin/orders/delete.php?id=${orderId}`, {
+    method: 'DELETE',
   });
   return response.data;
 };

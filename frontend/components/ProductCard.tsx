@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Star, ShoppingCart, Check, Heart, Package, AlertCircle } from 'lucide-react';
+import { Star, ShoppingCart, Check, Heart, Package } from 'lucide-react';
 import { Product } from '../lib/mock-data';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import { useCart } from '../lib/cart-context';
@@ -90,7 +90,6 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
   const inWishlist = isInWishlist(product.id);
   const isOutOfStock = product.stock === 0;
   const isCustomer = user?.accountType === 'user';
-  const isLowStock = product.stock > 0 && product.stock <= 5;
   
   const handleProductClick = () => {
     if (onProductClick) {

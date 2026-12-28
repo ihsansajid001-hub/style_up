@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Filter, Download, RefreshCw, LogIn, LogOut, UserPlus, Edit, ShoppingCart, Package, Calendar, User as UserIcon } from 'lucide-react';
+import { Search, Download, RefreshCw, LogIn, LogOut, UserPlus, Edit, ShoppingCart, Package, User as UserIcon } from 'lucide-react';
 import { 
   getActivityLogs, 
-  getLogsByAccountType, 
-  getLogsByAction, 
   getLogsByDateRange,
   searchLogs,
   formatAction,
@@ -97,7 +95,7 @@ export function ActivityLogs() {
       log.action.replace(/_/g, ' ').toUpperCase(),
       log.details || '',
       log.ipAddress || '',
-      log.device || ''
+      log.userAgent || ''
     ]);
 
     const csvContent = [

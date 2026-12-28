@@ -10,7 +10,7 @@ import { ImageWithFallback } from './figma/ImageWithFallback';
 interface SearchOverlayProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigate: (page: string, productId?: number) => void;
+  onNavigate: (page: string, productId?: string) => void;
 }
 
 // Fuzzy search function that handles typos and partial matches
@@ -67,12 +67,6 @@ function searchProducts(query: string, products: Product[]): Product[] {
       const categoryScore = fuzzySearch(query, product.category);
       
       // Also search for common keywords
-      const keywords = [
-        product.name,
-        product.category,
-        product.description,
-        product.price.toString(),
-      ].join(' ').toLowerCase();
       
       const maxScore = Math.max(nameScore, descScore * 0.7, categoryScore * 0.8);
       
@@ -115,7 +109,7 @@ export function SearchOverlay({ isOpen, onClose, onNavigate }: SearchOverlayProp
     }
   }, [isOpen]);
   
-  const handleProductClick = (productId: number) => {
+  const handleProductClick = (productId: string) => {
     onNavigate('product', productId);
     onClose();
   };

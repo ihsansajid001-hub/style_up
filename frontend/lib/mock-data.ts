@@ -16,7 +16,7 @@ export interface Product {
 
 export const fashionProducts: Product[] = [
   {
-    id: 1,
+    id: "1",
     name: "Elegant Silk Dress",
     price: 189.99,
     category: "dresses",
@@ -28,7 +28,7 @@ export const fashionProducts: Product[] = [
     availableSizes: ['XS', 'S', 'M', 'L', 'XL']
   },
   {
-    id: 2,
+    id: "2",
     name: "Classic Wool Coat",
     price: 299.99,
     category: "outerwear",
@@ -40,7 +40,7 @@ export const fashionProducts: Product[] = [
     availableSizes: ['S', 'M', 'L', 'XL']
   },
   {
-    id: 3,
+    id: "3",
     name: "Minimalist White Blouse",
     price: 79.99,
     category: "tops",
@@ -52,7 +52,7 @@ export const fashionProducts: Product[] = [
     availableSizes: ['XS', 'S', 'M', 'L', 'XL']
   },
   {
-    id: 4,
+    id: "4",
     name: "Premium Leather Bag",
     price: 249.99,
     category: "accessories",
@@ -63,7 +63,7 @@ export const fashionProducts: Product[] = [
     availableColors: ['Black', 'Brown', 'Beige']
   },
   {
-    id: 5,
+    id: "5",
     name: "Designer Sunglasses",
     price: 159.99,
     category: "accessories",
@@ -74,7 +74,7 @@ export const fashionProducts: Product[] = [
     availableColors: ['Black', 'Brown', 'Blue']
   },
   {
-    id: 6,
+    id: "6",
     name: "Tailored Blazer",
     price: 219.99,
     category: "outerwear",
@@ -86,7 +86,7 @@ export const fashionProducts: Product[] = [
     availableSizes: ['S', 'M', 'L', 'XL', 'XXL']
   },
   {
-    id: 7,
+    id: "7",
     name: "Cashmere Sweater",
     price: 169.99,
     category: "tops",
@@ -98,7 +98,7 @@ export const fashionProducts: Product[] = [
     availableSizes: ['XS', 'S', 'M', 'L', 'XL']
   },
   {
-    id: 8,
+    id: "8",
     name: "Silk Scarf",
     price: 89.99,
     category: "accessories",
@@ -109,7 +109,7 @@ export const fashionProducts: Product[] = [
     availableColors: ['Red', 'Blue', 'Pink', 'White']
   },
   {
-    id: 9999,
+    id: "9999",
     name: "Limited Edition Jacket",
     price: 349.99,
     category: "outerwear",
@@ -122,7 +122,7 @@ export const fashionProducts: Product[] = [
 
 export const decorationProducts: Product[] = [
   {
-    id: 9,
+    id: "9",
     name: "Modern Wall Art",
     price: 129.99,
     category: "wall-decor",
@@ -132,7 +132,7 @@ export const decorationProducts: Product[] = [
     stock: 14
   },
   {
-    id: 10,
+    id: "10",
     name: "Ambient Floor Lamp",
     price: 179.99,
     category: "lights",
@@ -142,7 +142,7 @@ export const decorationProducts: Product[] = [
     stock: 6
   },
   {
-    id: 11,
+    id: "11",
     name: "Ceramic Vase Set",
     price: 89.99,
     category: "crafts",
@@ -152,7 +152,7 @@ export const decorationProducts: Product[] = [
     stock: 25
   },
   {
-    id: 12,
+    id: "12",
     name: "Velvet Accent Chair",
     price: 449.99,
     category: "furniture",
@@ -162,7 +162,7 @@ export const decorationProducts: Product[] = [
     stock: 3
   },
   {
-    id: 13,
+    id: "13",
     name: "Geometric Wall Mirror",
     price: 159.99,
     category: "wall-decor",
@@ -172,7 +172,7 @@ export const decorationProducts: Product[] = [
     stock: 11
   },
   {
-    id: 14,
+    id: "14",
     name: "Pendant Light Fixture",
     price: 199.99,
     category: "lights",
@@ -182,7 +182,7 @@ export const decorationProducts: Product[] = [
     stock: 9
   },
   {
-    id: 15,
+    id: "15",
     name: "Wooden Coffee Table",
     price: 399.99,
     category: "furniture",
@@ -192,7 +192,7 @@ export const decorationProducts: Product[] = [
     stock: 4
   },
   {
-    id: 16,
+    id: "16",
     name: "Macrame Wall Hanging",
     price: 79.99,
     category: "crafts",
@@ -205,7 +205,7 @@ export const decorationProducts: Product[] = [
 
 export const accessoryProducts: Product[] = [
   {
-    id: 17,
+    id: "17",
     name: "Gold Watch Collection",
     price: 349.99,
     category: "accessories",
@@ -215,7 +215,7 @@ export const accessoryProducts: Product[] = [
     stock: 2
   },
   {
-    id: 18,
+    id: "18",
     name: "Leather Wallet Set",
     price: 129.99,
     category: "accessories",
@@ -225,7 +225,7 @@ export const accessoryProducts: Product[] = [
     stock: 10
   },
   {
-    id: 19,
+    id: "19",
     name: "Pearl Necklace",
     price: 199.99,
     category: "accessories",
@@ -235,7 +235,7 @@ export const accessoryProducts: Product[] = [
     stock: 6
   },
   {
-    id: 20,
+    id: "20",
     name: "Designer Belt",
     price: 159.99,
     category: "accessories",
@@ -245,7 +245,7 @@ export const accessoryProducts: Product[] = [
     stock: 8
   },
   {
-    id: 21,
+    id: "21",
     name: "Diamond Earrings",
     price: 279.99,
     category: "accessories",
@@ -255,7 +255,7 @@ export const accessoryProducts: Product[] = [
     stock: 4
   },
   {
-    id: 22,
+    id: "22",
     name: "Luxury Handbag",
     price: 399.99,
     category: "accessories",
@@ -265,7 +265,7 @@ export const accessoryProducts: Product[] = [
     stock: 3
   },
   {
-    id: 23,
+    id: "23",
     name: "Statement Ring",
     price: 149.99,
     category: "accessories",
@@ -275,7 +275,7 @@ export const accessoryProducts: Product[] = [
     stock: 12
   },
   {
-    id: 24,
+    id: "24",
     name: "Silk Tie Collection",
     price: 79.99,
     category: "accessories",
@@ -288,7 +288,7 @@ export const accessoryProducts: Product[] = [
 
 export const furnitureProducts: Product[] = [
   {
-    id: 25,
+    id: "25",
     name: "Modern Sectional Sofa",
     price: 1299.99,
     category: "furniture",
@@ -298,7 +298,7 @@ export const furnitureProducts: Product[] = [
     stock: 2
   },
   {
-    id: 26,
+    id: "26",
     name: "Oak Dining Table",
     price: 899.99,
     category: "furniture",
@@ -308,7 +308,7 @@ export const furnitureProducts: Product[] = [
     stock: 5
   },
   {
-    id: 27,
+    id: "27",
     name: "Ergonomic Office Chair",
     price: 549.99,
     category: "furniture",
@@ -318,7 +318,7 @@ export const furnitureProducts: Product[] = [
     stock: 8
   },
   {
-    id: 28,
+    id: "28",
     name: "King Size Bed Frame",
     price: 1099.99,
     category: "furniture",
@@ -328,7 +328,7 @@ export const furnitureProducts: Product[] = [
     stock: 3
   },
   {
-    id: 29,
+    id: "29",
     name: "Bookshelf Cabinet",
     price: 459.99,
     category: "furniture",
@@ -338,7 +338,7 @@ export const furnitureProducts: Product[] = [
     stock: 10
   },
   {
-    id: 30,
+    id: "30",
     name: "Marble Side Table",
     price: 349.99,
     category: "furniture",
@@ -348,7 +348,7 @@ export const furnitureProducts: Product[] = [
     stock: 6
   },
   {
-    id: 31,
+    id: "31",
     name: "Velvet Loveseat",
     price: 799.99,
     category: "furniture",
@@ -358,7 +358,7 @@ export const furnitureProducts: Product[] = [
     stock: 4
   },
   {
-    id: 32,
+    id: "32",
     name: "Console Table",
     price: 429.99,
     category: "furniture",
@@ -371,7 +371,7 @@ export const furnitureProducts: Product[] = [
 
 export const paintingProducts: Product[] = [
   {
-    id: 33,
+    id: "33",
     name: "Abstract Canvas Art",
     price: 299.99,
     category: "paintings",
@@ -381,7 +381,7 @@ export const paintingProducts: Product[] = [
     stock: 8
   },
   {
-    id: 34,
+    id: "34",
     name: "Landscape Oil Painting",
     price: 449.99,
     category: "paintings",
@@ -391,7 +391,7 @@ export const paintingProducts: Product[] = [
     stock: 5
   },
   {
-    id: 35,
+    id: "35",
     name: "Minimalist Line Art",
     price: 179.99,
     category: "paintings",
@@ -401,7 +401,7 @@ export const paintingProducts: Product[] = [
     stock: 10
   },
   {
-    id: 36,
+    id: "36",
     name: "Floral Watercolor",
     price: 229.99,
     category: "paintings",
@@ -411,7 +411,7 @@ export const paintingProducts: Product[] = [
     stock: 7
   },
   {
-    id: 37,
+    id: "37",
     name: "Geometric Art Print",
     price: 159.99,
     category: "paintings",
@@ -421,7 +421,7 @@ export const paintingProducts: Product[] = [
     stock: 12
   },
   {
-    id: 38,
+    id: "38",
     name: "Portrait Canvas",
     price: 379.99,
     category: "paintings",
@@ -431,7 +431,7 @@ export const paintingProducts: Product[] = [
     stock: 3
   },
   {
-    id: 39,
+    id: "39",
     name: "Beach Scene Artwork",
     price: 269.99,
     category: "paintings",
@@ -441,7 +441,7 @@ export const paintingProducts: Product[] = [
     stock: 9
   },
   {
-    id: 40,
+    id: "40",
     name: "Typography Art",
     price: 139.99,
     category: "paintings",

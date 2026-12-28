@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Star, ThumbsUp, MessageCircle, Check, X } from 'lucide-react';
+import { Star, MessageCircle, Check, X } from 'lucide-react';
 import { getOrders } from '../lib/data-store';
 import { useAuth } from '../lib/auth-context';
 import { useReviews, Rating, Comment } from '../lib/reviews-context';
@@ -11,20 +11,18 @@ interface ProductRatingsAndCommentsProps {
   productName: string;
 }
 
-export function ProductRatingsAndComments({ productId, productName }: ProductRatingsAndCommentsProps) {
+export function ProductRatingsAndComments({ productId }: ProductRatingsAndCommentsProps) {
   const { user } = useAuth();
   const { 
     getProductRatings, 
     getProductComments, 
     addRating, 
-    addComment,
-    getProductRatingStats 
+    addComment
   } = useReviews();
   
   // Load from context
   const ratings = getProductRatings(productId);
   const comments = getProductComments(productId);
-  const ratingStats = getProductRatingStats(productId);
 
   const [showRatingForm, setShowRatingForm] = useState(false);
   const [showCommentForm, setShowCommentForm] = useState(false);
@@ -48,7 +46,6 @@ export function ProductRatingsAndComments({ productId, productName }: ProductRat
   const hasRated = () => !!userRating;
 
   // Get user's comments
-  const userComments = comments.filter(c => c.userId === user?.id);
 
   const handleSubmitRating = async (e: React.FormEvent) => {
     e.preventDefault();

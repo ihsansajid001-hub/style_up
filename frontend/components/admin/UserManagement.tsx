@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, Edit, Trash2, Eye, X, Check, Ban, UserCheck, User as UserIcon, RefreshCw } from 'lucide-react';
+import { Search, Edit, Eye, X, Ban, UserCheck, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAllUsers, updateUser, deleteUser } from '../../lib/admin-api-service';
 import { SafeImage } from '../SafeImage';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Mail, Phone, MapPin, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, Bell, CreditCard, MapPinned } from 'lucide-react';
+import { User, Mail, Phone, MapPin, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, CreditCard, MapPinned } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useWishlist } from '../lib/wishlist-context';
 import { toast } from 'sonner';
@@ -40,8 +40,12 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
     }));
   };
 
-  const handleSaveProfile = () => {
-    updateProfile(profileData);
+  const handleSaveProfile = async () => {
+    const result = await updateProfile(profileData);
+    if (!result.success) {
+      toast.error(result.error || 'Failed to update profile');
+      return;
+    }
     setIsEditing(false);
     toast.success('Profile updated successfully');
   };

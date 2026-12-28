@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../../config/cors.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/Response.class.php';
 require_once __DIR__ . '/../../../includes/Auth.class.php';
+require_once __DIR__ . '/../../../includes/OrderStatus.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'DELETE') {
     Response::error('Method not allowed', 405);
@@ -39,12 +40,7 @@ try {
         ]);
         
         // Mark order as cancelled (soft delete)
-        $stmt = $db->prepare("UPDATE orders SET status = 'CANCELLED' WHERE order_id = :order_id");
-        $stmt->execute(['order_id' => $orderId]);
-        
-        if ($stmt->rowCount() === 0) {
-            throw new Exception('Order not found');
-        }
+        OrderStatus::change($db, $orderId, 'CANCELLED');
         
         $db->commit();
         Response::success(['id' => $orderId], 'Order moved to trash successfully');
@@ -54,6 +50,11 @@ try {
         throw $e;
     }
     
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
     Response::error('Failed to delete order: ' . $e->getMessage(), 500);
 }

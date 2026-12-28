@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/Response.class.php';
 require_once __DIR__ . '/../../includes/Auth.class.php';
+require_once __DIR__ . '/../../includes/OrderStatus.class.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
     Response::error('Method not allowed', 405);
@@ -48,34 +49,39 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    // Verify supplier owns products in this order
-    $stmt = $db->prepare("SELECT supplier_id FROM supplier WHERE user_id = :user_id");
-    $stmt->bindParam(':user_id', $user_id);
-    $stmt->execute();
-    $supplier = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Admins may update any order, suppliers only orders with their products
+    if ($payload['role'] !== 'ADMIN') {
+        // Verify supplier owns products in this order
+        $stmt = $db->prepare("SELECT supplier_id FROM supplier WHERE user_id = :user_id");
+        $stmt->bindParam(':user_id', $user_id);
+        $stmt->execute();
+        $supplier = $stmt->fetch(PDO::FETCH_ASSOC);
     
-    if (!$supplier) {
-        Response::error('Supplier not found', 404);
-    }
+        if (!$supplier) {
+            Response::error('Supplier not found', 404);
+        }
     
-    $supplier_id = $supplier['supplier_id'];
+        $supplier_id = $supplier['supplier_id'];
     
-    // Check if supplier has products in this order
-    $checkSql = "SELECT COUNT(*) as count FROM order_item oi
-                 INNER JOIN products p ON oi.product_id = p.product_id
-                 WHERE oi.order_id = :order_id AND p.supplier_id = :supplier_id";
-    $checkStmt = $db->prepare($checkSql);
-    $checkStmt->bindParam(':order_id', $input['order_id']);
-    $checkStmt->bindParam(':supplier_id', $supplier_id);
-    $checkStmt->execute();
-    $result = $checkStmt->fetch(PDO::FETCH_ASSOC);
+        // Check if supplier has products in this order
+        $checkSql = "SELECT COUNT(*) as count FROM order_item oi
+                     INNER JOIN products p ON oi.product_id = p.product_id
+                     WHERE oi.order_id = :order_id AND p.supplier_id = :supplier_id";
+        $checkStmt = $db->prepare($checkSql);
+        $checkStmt->bindParam(':order_id', $input['order_id']);
+        $checkStmt->bindParam(':supplier_id', $supplier_id);
+        $checkStmt->execute();
+        $result = $checkStmt->fetch(PDO::FETCH_ASSOC);
     
-    if ($result['count'] == 0) {
-        Response::error('You do not have permission to update this order', 403);
+        if ($result['count'] == 0) {
+            Response::error('You do not have permission to update this order', 403);
+        }
     }
     
     // Start transaction
     $db->beginTransaction();
+    
+    OrderStatus::change($db, $input['order_id'], $input['status']);
     
     // Prepare comment/reason based on status
     $comment = $input['comment'] ?? $input['reason'] ?? null;
@@ -160,6 +166,11 @@ try {
         'status' => $input['status']
     ], 'Order status updated successfully');
     
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();

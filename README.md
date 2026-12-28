@@ -85,7 +85,11 @@ cp .env.example .env
 ```bash
 mysql -u root -p style_up_db < backend/database/erd-schema.sql
 ```
-3. Import sample data (optional):
+3. Add the newer columns the API needs (also run this on an existing database; it keeps your data and is safe to repeat):
+```bash
+mysql -u root -p style_up_db < backend/database/upgrade.sql
+```
+4. Import sample data (optional):
 ```bash
 mysql -u root -p style_up_db < backend/database/realistic-sample-data.sql
 ```
@@ -95,6 +99,7 @@ mysql -u root -p style_up_db < backend/database/realistic-sample-data.sql
 ```bash
 cp -r backend C:/xampp/htdocs/styleup/backend
 ```
+   Copy it again after every backend change.
 2. Start Apache and MySQL in XAMPP
 3. Access: `http://localhost/styleup/backend`
 

@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, Edit, Trash2, Eye, X, Upload, Package, AlertCircle, Image as ImageIcon, TrendingUp, ShoppingCart, DollarSign, Users } from 'lucide-react';
+import { Search, Edit, Trash2, Eye, X, Package, AlertCircle, Image as ImageIcon, ShoppingCart, DollarSign, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { AddProductModal } from '../AddProductModal'; // Used for editing only
-import { addToTrash } from '../../lib/trash-manager';
 import { getAllProducts, updateProduct, deleteProduct, getProductAnalytics } from '../../lib/admin-api-service';
 import { SafeImage } from '../SafeImage';
 import { productSyncService } from '../../lib/product-sync-service';
@@ -85,7 +84,7 @@ export function ProductManagement() {
   const [productAnalytics, setProductAnalytics] = useState<ProductAnalytics | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   
   // Delete reason modal state
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
@@ -223,23 +222,6 @@ export function ProductManagement() {
     }
   };
 
-  const handleStatusChange = async (productId: string, newStatus: 'active' | 'inactive' | 'out-of-stock') => {
-    try {
-      const product = products.find(p => p.id === productId);
-      if (product) {
-        const updatedProduct = {
-          ...product,
-          status: newStatus,
-          stock: newStatus === 'out-of-stock' ? 0 : product.stock
-        };
-        await updateProduct(productId, updatedProduct);
-        await loadProducts(); // Reload from database
-        toast.success(`Product status updated to ${newStatus === 'out-of-stock' ? 'Out of Stock' : newStatus}`);
-      }
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update product status');
-    }
-  };
 
   const getStatusBadge = (status: string) => {
     const colors = {

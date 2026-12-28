@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Search, RotateCcw, Trash2, User, Package, Store, Calendar, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { getTrashItems, restoreFromTrash, removeFromTrash, bulkRestoreFromTrash, bulkDeleteFromTrash, emptyTrash, TrashItem, TrashItemType } from '../../lib/trash-manager';
@@ -42,7 +42,8 @@ export function TrashManagement() {
 
   const handlePermanentDelete = async (itemId: number) => {
     const item = deletedItems.find(i => i.id === itemId);
-    if (confirm(`Are you sure you want to permanently delete "${item?.name}"? This action cannot be undone.`)) {
+    if (!item) return;
+    if (confirm(`Are you sure you want to permanently delete "${item.name}"? This action cannot be undone.`)) {
       const success = await removeFromTrash(item.id);
       if (success) {
         setDeletedItems(prev => prev.filter(i => i.id !== itemId));

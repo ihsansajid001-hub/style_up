@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Filter, ArrowLeft } from 'lucide-react';
-import { categories, Product } from '../lib/mock-data';
+import { Product } from '../lib/mock-data';
 import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
-import { ExhibitionHero } from './ExhibitionHero';
 import { PaintingsShop } from './PaintingsShop';
 
 interface ShopPageProps {
@@ -14,7 +13,7 @@ interface ShopPageProps {
 }
 
 export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopPageProps = {}) {
-  const { products: allProducts, loading } = useProducts();
+  const { products: allProducts } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedType, setSelectedType] = useState('all'); // 'all', 'fashion', 'decorations', 'furniture', 'accessories', 'paintings'
   const [priceRange, setPriceRange] = useState('all');
@@ -57,9 +56,17 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
     availableCategories.push(...dbCategories.map(cat => cat.name));
   }
 
+  // Products carry the category name, the selected type is a category slug
+  const matchesType = (category: string) => {
+    if (selectedType === 'all') return true;
+    const name = dbCategories.find(cat => cat.slug === selectedType)?.name;
+    return category.toLowerCase() === name?.toLowerCase()
+      || category.toLowerCase().replace(/\s+/g, '-') === selectedType;
+  };
+
   // Filter products
   const filteredProducts = allProducts.filter((product) => {
-    const typeMatch = selectedType === 'all' || product.type === selectedType;
+    const typeMatch = matchesType(product.category);
     const categoryMatch = selectedCategory === 'all' || product.category.toLowerCase() === selectedCategory.toLowerCase();
     
     let priceMatch = true;

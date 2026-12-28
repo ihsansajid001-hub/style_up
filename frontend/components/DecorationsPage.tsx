@@ -11,7 +11,7 @@ interface DecorationsPageProps {
 }
 
 export function DecorationsPage({ onProductSelect, onNavigate }: DecorationsPageProps) {
-  const { products: allProducts, loading } = useProducts();
+  const { products: allProducts } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
 

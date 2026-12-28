@@ -88,7 +88,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
                       alt="Fashion Model"
                       className="w-full h-full object-cover"
                       loading="eager"
-                      fetchpriority="high"
+                      fetchPriority="high"
                     />
                   </div>
                   

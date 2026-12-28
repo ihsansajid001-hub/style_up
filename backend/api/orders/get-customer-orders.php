@@ -59,7 +59,9 @@ try {
                 o.address_id,
                 o.cancellation_reason,
                 o.refund_reason,
-                o.supplier_notes
+                o.supplier_notes,
+                o.tracking_number,
+                o.carrier
             FROM orders o
             WHERE o.customer_id = :customer_id
             ORDER BY o.created_at DESC";

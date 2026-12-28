@@ -227,7 +227,11 @@ try {
         $total_amount += $product['price'] * $quantity;
     }
     
-    $total_amount = round($total_amount, 2);
+    // Same rules as frontend/components/CheckoutPage.tsx
+    $subtotal = round($total_amount, 2);
+    $shipping = $subtotal > 100 ? 0 : 15;
+    $tax = round($subtotal * 0.08, 2);
+    $total_amount = round($subtotal + $shipping + $tax, 2);
     
     // Generate order number
     $order_number = 'ORD-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(4)));
@@ -257,7 +261,8 @@ try {
             VALUES (:order_id, :product_id, :quantity, :price)";
     $stmt = $db->prepare($sql);
     
-    $updateStock = $db->prepare("UPDATE products SET stock_quantity = stock_quantity - :quantity WHERE product_id = :product_id");
+    $updateStock = $db->prepare("UPDATE products SET stock_quantity = stock_quantity - :quantity,
+                                 sales_count = sales_count + :sold WHERE product_id = :product_id");
     
     foreach ($products as $product) {
         $stmt->execute([
@@ -269,6 +274,7 @@ try {
         
         $updateStock->execute([
             'quantity' => $product['quantity'],
+            'sold' => $product['quantity'],
             'product_id' => $product['product_id']
         ]);
         
@@ -313,6 +319,9 @@ try {
     Response::success([
         'order_id' => $order_id,
         'order_number' => $order_number,
+        'subtotal' => $subtotal,
+        'shipping' => $shipping,
+        'tax' => $tax,
         'total_amount' => $total_amount,
         'status' => 'PENDING'
     ], 'Order placed successfully');

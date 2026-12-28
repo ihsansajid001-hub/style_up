@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Heart, ShoppingCart, Trash2, ArrowLeft } from 'lucide-react';
-import { useWishlist } from '../lib/wishlist-context';
+import { useWishlist, type WishlistItem } from '../lib/wishlist-context';
 import { useCart } from '../lib/cart-context';
 import { useAuth } from '../lib/auth-context';
 import { toast } from 'sonner';
@@ -11,22 +11,25 @@ interface WishlistPageProps {
 
 export function WishlistPage({ onNavigate }: WishlistPageProps) {
   const { items, removeFromWishlist, clearWishlist } = useWishlist();
-  const { addToCart } = useCart();
+  const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
 
-  const handleAddToCart = (item: any) => {
+  const handleAddToCart = (item: WishlistItem) => {
     if (!isAuthenticated) {
       toast.error('Please login to add items to cart');
       onNavigate('login');
       return;
     }
 
-    addToCart({
+    addItem({
       id: item.id,
       name: item.name,
-      price: item.price,
+      price: Number(item.price),
       image: item.image,
-      quantity: 1
+      category: item.category,
+      rating: 0,
+      description: '',
+      stock: item.quantity ?? 0
     });
     toast.success(`${item.name} added to cart!`);
   };

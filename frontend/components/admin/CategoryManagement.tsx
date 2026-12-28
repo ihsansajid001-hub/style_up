@@ -252,9 +252,9 @@ export function CategoryManagement() {
                 </div>
                 <div className="flex items-center space-x-1">
                   {category.is_active ? (
-                    <Eye className="w-4 h-4 text-green-600" title="Active" />
+                    <span title="Active"><Eye className="w-4 h-4 text-green-600" /></span>
                   ) : (
-                    <EyeOff className="w-4 h-4 text-muted-foreground" title="Inactive" />
+                    <span title="Inactive"><EyeOff className="w-4 h-4 text-muted-foreground" /></span>
                   )}
                 </div>
               </div>

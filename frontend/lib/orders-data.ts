@@ -14,7 +14,7 @@ export interface Order {
   orderNumber: string;
   userId: string;
   date: string;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   items: OrderItem[];
   subtotal: number;

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Eye, Store, Package, DollarSign, Mail, Phone, MapPin, Calendar, Edit, Trash2, User, Star, Plus, X } from 'lucide-react';
+import { Search, Eye, Store, Package, DollarSign, Mail, Phone, Calendar, Edit, Trash2, User, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAllSuppliers, createSupplier, updateSupplier, deleteSupplier } from '../../lib/admin-api-service';
 
@@ -26,7 +26,7 @@ export function SupplierManagement() {
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     businessName: '',
     email: '',

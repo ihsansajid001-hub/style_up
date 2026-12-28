@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Star, ThumbsUp, MessageCircle, Check, X } from 'lucide-react';
+import { Star, MessageCircle, Check, X } from 'lucide-react';
 import { Review, getReviews, addReview, getOrders } from '../lib/data-store';
 import { useAuth } from '../lib/auth-context';
 import { toast } from 'sonner';
@@ -10,7 +10,7 @@ interface ProductReviewsProps {
   productName: string;
 }
 
-export function ProductReviews({ productId, productName }: ProductReviewsProps) {
+export function ProductReviews({ productId }: ProductReviewsProps) {
   const { user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>(() => 
     getReviews().filter(r => r.productId === productId)

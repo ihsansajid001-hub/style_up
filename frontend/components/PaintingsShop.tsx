@@ -10,7 +10,7 @@ interface PaintingsShopProps {
 }
 
 export function PaintingsShop({ onProductSelect }: PaintingsShopProps) {
-  const { products: allProducts, loading } = useProducts();
+  const { products: allProducts } = useProducts();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Upload, ImageIcon } from 'lucide-react';
+import { X, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface AddProductModalProps {

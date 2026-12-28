@@ -6,8 +6,6 @@ const PRODUCTS_KEY = 'styleup_products';
 const SUPPLIERS_KEY = 'styleup_suppliers';
 const ORDERS_KEY = 'styleup_orders';
 const REVIEWS_KEY = 'styleup_reviews';
-const RATINGS_KEY = 'styleup_ratings';
-const COMMENTS_KEY = 'styleup_comments';
 
 // Types
 export interface User {
@@ -104,7 +102,7 @@ export interface Order {
   id: string;
   orderNumber: string;
   date: string;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
   paymentStatus: 'paid' | 'pending' | 'failed';
   items: OrderItem[];
   subtotal: number;

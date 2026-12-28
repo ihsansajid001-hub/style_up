@@ -1,5 +1,6 @@
-import { getProducts, saveProducts, getOrders, getSuppliers, syncSupplierStats, type Product, type Order, type Supplier } from '../lib/data-store';
-import { getSupplierProducts, createSupplierProduct, updateSupplierProduct } from '../lib/supplier-api-service';
+import { getProducts, saveProducts, getSuppliers, type Product, type Order } from '../lib/data-store';
+import { getSupplierProducts, getSupplierOrders } from '../lib/supplier-api-service';
+import { toOrder } from '../lib/order-mapper';
 import { productSyncService } from '../lib/product-sync-service';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,7 +15,6 @@ import {
   Trash2,
   Eye,
   Search,
-  Filter,
   LayoutDashboard,
   LogOut,
   Store,
@@ -23,14 +23,13 @@ import {
   AlertCircle,
   CheckCircle,
   XCircle,
-  Truck,
   Image as ImageIcon
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { toast } from 'sonner';
 import { AddProductModal } from './AddProductModal';
 import { SupplierOrderManagement } from './supplier/SupplierOrderManagement';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart as ReBarChart, Bar, Legend } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart as ReBarChart, Bar } from 'recharts';
 
 interface SupplierDashboardProps {
   onNavigate: (page: string) => void;
@@ -46,8 +45,10 @@ interface Notification {
   data?: any;
 }
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+
 export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
-  const { user, signOut, updatePassword } = useAuth();
+  const { user, token, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'products' | 'orders' | 'analytics'>('overview');
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -64,14 +65,20 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     const checkApprovalStatus = async () => {
       if (user?.approvalStatus === 'PENDING') {
         try {
-          const response = await fetch('http://localhost/styleup-api/api/auth/me.php', {
+          const response = await fetch(`${API_URL}/auth/me.php`, {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           });
           const data = await response.json();
           if (data.success && data.data.approvalStatus === 'APPROVED') {
-            // Refresh the page to update user data
+            // Update the saved login first, otherwise the page reloads as pending again
+            const storedAuth = localStorage.getItem('styleup_user_auth');
+            if (storedAuth) {
+              const auth = JSON.parse(storedAuth);
+              auth.user.approvalStatus = 'APPROVED';
+              localStorage.setItem('styleup_user_auth', JSON.stringify(auth));
+            }
             window.location.reload();
           }
         } catch (error) {
@@ -83,7 +90,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
     // Check every 5 seconds if pending
     const interval = setInterval(checkApprovalStatus, 5000);
     return () => clearInterval(interval);
-  }, [user?.approvalStatus]);
+  }, [user?.approvalStatus, token]);
 
   // Load products and orders
   useEffect(() => {
@@ -134,27 +141,20 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
       const supplierProducts = await getSupplierProducts();
       setProducts(supplierProducts);
       
-      // Load orders (keeping mock for now)
-      const allOrders = getOrders();
-      const supplierOrders = allOrders.filter(order => 
-        order.items.some(item => {
-          const product = supplierProducts.find((p: any) => p.id === item.productId);
-          return product;
-        })
-      );
-      setOrders(supplierOrders);
+      // Load orders, the backend only returns this supplier's items
+      const supplierOrders = await getSupplierOrders();
+      setOrders(supplierOrders.map(toOrder));
     } catch (error) {
       console.error('Failed to load supplier data:', error);
-      toast.error('Failed to load products');
+      toast.error('Failed to load products and orders');
     }
   };
 
   const loadNotifications = async () => {
     try {
-      const token = localStorage.getItem('token');
       if (!token) return;
 
-      const response = await fetch('http://localhost/styleup-api/api/notifications/get-supplier-notifications.php', {
+      const response = await fetch(`${API_URL}/notifications/get-supplier-notifications.php`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -176,10 +176,9 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
   const handleNotificationClick = async (notification: Notification) => {
     try {
       // Mark as read in database
-      const token = localStorage.getItem('token');
       if (!token) return;
 
-      await fetch('http://localhost/styleup-api/api/notifications/mark-as-read.php', {
+      await fetch(`${API_URL}/notifications/mark-as-read.php`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -259,17 +258,11 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
   };
 
   // Calculate stats from real data
+  const paidOrders = orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded');
   const stats = {
     totalProducts: products.length,
     activeOrders: orders.filter(o => o.status === 'processing' || o.status === 'pending').length,
-    totalRevenue: orders.reduce((sum, order) => {
-      // Only count revenue from this supplier's products
-      const supplierItems = order.items.filter(item => {
-        const product = products.find(p => p.id === item.productId);
-        return product?.supplier === user?.name;
-      });
-      return sum + supplierItems.reduce((itemSum, item) => itemSum + item.total, 0);
-    }, 0),
+    totalRevenue: paidOrders.reduce((sum, order) => sum + order.total, 0),
     totalSales: products.reduce((sum, p) => sum + (p.sales || 0), 0)
   };
 
@@ -287,15 +280,12 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
       };
     });
 
-    orders.forEach(order => {
+    paidOrders.forEach(order => {
       const orderDate = new Date(order.date);
       const monthIndex = orderDate.getMonth();
-      const supplierRevenue = order.items
-        .filter(item => products.find(p => p.id === item.productId))
-        .reduce((sum, item) => sum + item.total, 0);
       
       if (monthlyData[monthIndex]) {
-        monthlyData[monthIndex].revenue += supplierRevenue;
+        monthlyData[monthIndex].revenue += order.total;
         monthlyData[monthIndex].orders += 1;
       }
     });
@@ -975,7 +965,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
 
           {/* Orders Tab */}
           {activeTab === 'orders' && (
-            <SupplierOrderManagement supplierName={user?.name || ''} />
+            <SupplierOrderManagement />
           )}
 
           {/* Analytics Tab */}

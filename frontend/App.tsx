@@ -4,12 +4,11 @@ import { AuthProvider, useAuth } from './lib/auth-context';
 import { AdminAuthProvider, useAdminAuth } from './lib/admin-auth-context';
 import { CartProvider } from './lib/cart-context';
 import { WishlistProvider } from './lib/wishlist-context';
-import { ProductsProvider } from './lib/products-context';
+import { ProductsProvider, useProducts } from './lib/products-context';
 import { ReviewsProvider } from './lib/reviews-context';
 import { ThemeProvider } from './lib/theme-context';
 import { Navbar } from './components/Navbar';
 import { SupplierNavbar } from './components/SupplierNavbar';
-import { AdminNavbar } from './components/AdminNavbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
 import { FashionPage } from './components/FashionPage';
@@ -29,9 +28,7 @@ import { WishlistPage } from './components/WishlistPage';
 import { ShoppingCartPage } from './components/ShoppingCartPage';
 import { CheckoutPage } from './components/CheckoutPage';
 import { ProductDetailPage } from './components/ProductDetailPage';
-import { ProductDetailModal } from './components/ProductDetailModal';
 import { Toaster } from './components/ui/sonner';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Product } from './lib/mock-data';
 import { toast } from 'sonner';
 
@@ -64,6 +61,8 @@ function AppContent() {
     }
   };
 
+  const { products } = useProducts();
+
   // Admin shortcut: Ctrl+Shift+A
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
@@ -83,7 +82,14 @@ function AppContent() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, []);
 
-  const handleNavigate = (page: string) => {
+  const handleNavigate = (page: string, productId?: string) => {
+    // Search results open a product by its id
+    const product = productId && products.find(p => p.id === productId);
+    if (product) {
+      handleProductSelect(product);
+      return;
+    }
+
     // Handle both old page names and new routes
     const routeMap: { [key: string]: string } = {
       'home': '/',

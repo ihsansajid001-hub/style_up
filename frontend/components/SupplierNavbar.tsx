@@ -10,7 +10,7 @@ interface SupplierNavbarProps {
   onNavigate: (page: string) => void;
 }
 
-export function SupplierNavbar({ currentPage, onNavigate }: SupplierNavbarProps) {
+export function SupplierNavbar({ onNavigate }: SupplierNavbarProps) {
   const { user, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);

@@ -105,8 +105,9 @@ export async function getUserNotifications() {
 
 // Mark notification as read
 export async function markNotificationAsRead(notificationId?: number) {
-  return apiRequest('/notifications/mark-as-read.php', {
-    method: 'PUT',
+  const endpoint = notificationId ? 'mark-as-read' : 'mark-all-as-read';
+  return apiRequest(`/notifications/${endpoint}.php`, {
+    method: 'POST',
     body: JSON.stringify(notificationId ? { notification_id: notificationId } : {}),
   });
 }

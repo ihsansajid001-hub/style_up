@@ -27,7 +27,7 @@ export function SavedPaymentMethodsPage() {
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newPaymentMethod, setNewPaymentMethod] = useState({
-    payment_type: 'CREDIT_CARD' as const,
+    payment_type: 'CREDIT_CARD' as PaymentMethod['payment_type'],
     card_holder_name: '',
     card_number: '',
     expiry_date: '',
@@ -123,7 +123,7 @@ export function SavedPaymentMethodsPage() {
     }
   };
 
-  const getCardIcon = (type: string) => {
+  const getCardIcon = () => {
     return <CreditCard className="w-6 h-6" />;
   };
 
@@ -196,7 +196,7 @@ export function SavedPaymentMethodsPage() {
               animate={{ opacity: 1, y: 0 }}
               className="bg-card rounded-2xl p-6 border border-border relative group hover:shadow-lg transition-shadow"
             >
-              {method.is_default && (
+              {!!method.is_default && (
                 <div className="absolute top-4 right-4">
                   <div className="flex items-center space-x-1 px-3 py-1 bg-primary/10 text-primary rounded-full text-xs font-medium">
                     <Star className="w-3 h-3 fill-current" />
@@ -207,7 +207,7 @@ export function SavedPaymentMethodsPage() {
 
               <div className="flex items-start space-x-4 mb-4">
                 <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center text-primary">
-                  {getCardIcon(method.payment_type)}
+                  {getCardIcon()}
                 </div>
                 <div className="flex-1">
                   <h3 

@@ -75,6 +75,7 @@ export function NotificationButton() {
   };
 
   const handleMarkAllAsRead = () => {
+    if (!currentUser) return;
     markAllAsRead(currentUser.id, userType);
     loadNotifications();
   };

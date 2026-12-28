@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -8,15 +9,26 @@ import {
   MapPin,
   Phone,
   Mail,
-  Calendar,
-  Clock
-} from 'lucide-react';
+  Calendar} from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
-import { getUserOrders, getOrderByTracking, Order } from '../lib/real-orders';
+import { getCustomerOrders } from '../lib/order-api-service';
 
 interface OrderTrackingPageProps {
   onNavigate: (page: string) => void;
   orderId?: string;
+}
+
+interface Order {
+  id: string;
+  orderNumber: string;
+  trackingNumber?: string;
+  date: string;
+  status: string;
+  total: number;
+  address: string;
+  city: string;
+  state: string;
+  items: { id: string; name: string; image: string; quantity: number; price: number }[];
 }
 
 interface TrackingEvent {
@@ -28,10 +40,46 @@ interface TrackingEvent {
   completed: boolean;
 }
 
+const findOrder = (orders: Order[], text: string) => {
+  const search = text.trim().toUpperCase();
+  return orders.find(order =>
+    [order.id, order.orderNumber, order.trackingNumber].some(value => value?.toUpperCase() === search)
+  ) || null;
+};
+
 export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProps) {
   const { user } = useAuth();
   const [trackingNumber, setTrackingNumber] = useState(orderId || '');
   const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    getCustomerOrders()
+      .then(response => {
+        const loaded: Order[] = response.data.map((o: any) => ({
+          id: String(o.order_id),
+          orderNumber: o.order_number,
+          trackingNumber: o.tracking_number || undefined,
+          date: o.created_at.replace(' ', 'T'),
+          status: o.status.toLowerCase(),
+          total: Number(o.total_amount),
+          address: o.address_line,
+          city: o.city,
+          state: o.state,
+          items: o.items.map((item: any) => ({
+            id: String(item.order_item_id),
+            name: item.product_name || 'Deleted product',
+            image: item.image_url || '',
+            quantity: Number(item.quantity),
+            price: Number(item.price),
+          })),
+        }));
+        setOrders(loaded);
+        if (orderId) setTrackedOrder(findOrder(loaded, orderId));
+      })
+      .catch(error => toast.error(error.message || 'Failed to load orders'));
+  }, [user?.id, orderId]);
 
   if (!user) {
     onNavigate('login');
@@ -40,8 +88,9 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
 
   // Find order by tracking number or order ID
   const handleTrackOrder = () => {
-    const order = getOrderByTracking(trackingNumber);
-    setTrackedOrder(order || null);
+    const order = findOrder(orders, trackingNumber);
+    setTrackedOrder(order);
+    if (!order) toast.error('No order found with this number');
   };
 
   // Generate tracking timeline based on order status
@@ -59,8 +108,8 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
         id: '2',
         status: 'Processing',
         description: 'We are preparing your items',
-        location: 'Warehouse - New York, NY',
-        timestamp: new Date(new Date(order.date).getTime() + 24 * 60 * 60 * 1000).toISOString(),
+        location: 'Warehouse',
+        timestamp: '',
         completed: ['processing', 'shipped', 'delivered'].includes(order.status),
       },
       {
@@ -68,23 +117,23 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
         status: 'Shipped',
         description: 'Package is on the way',
         location: 'In Transit',
-        timestamp: new Date(new Date(order.date).getTime() + 48 * 60 * 60 * 1000).toISOString(),
+        timestamp: '',
         completed: ['shipped', 'delivered'].includes(order.status),
       },
       {
         id: '4',
         status: 'Out for Delivery',
         description: 'Package is out for delivery',
-        location: `${order.shippingAddress.city}, ${order.shippingAddress.state}`,
-        timestamp: order.estimatedDelivery || new Date(new Date(order.date).getTime() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+        location: [order.city, order.state].filter(Boolean).join(', '),
+        timestamp: '',
         completed: order.status === 'delivered',
       },
       {
         id: '5',
         status: 'Delivered',
         description: 'Package has been delivered',
-        location: order.shippingAddress.addressLine1,
-        timestamp: order.estimatedDelivery || '',
+        location: order.address,
+        timestamp: '',
         completed: order.status === 'delivered',
       },
     ];
@@ -182,13 +231,12 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
               Recent Orders:
             </p>
             <div className="flex flex-wrap gap-2">
-              {getUserOrders(user.id).slice(0, 3).map((order) => (
+              {orders.slice(0, 3).map((order) => (
                 <button
                   key={order.id}
                   onClick={() => {
                     setTrackingNumber(order.trackingNumber || order.orderNumber);
-                    const foundOrder = getOrderByTracking(order.trackingNumber || order.orderNumber);
-                    setTrackedOrder(foundOrder || null);
+                    setTrackedOrder(order);
                   }}
                   className="px-3 py-1.5 text-xs bg-secondary hover:bg-secondary/80 text-foreground rounded-lg transition-colors"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
@@ -280,25 +328,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                       className="text-sm text-foreground"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     >
-                      {trackedOrder.shippingAddress.city}, {trackedOrder.shippingAddress.state}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3">
-                  <Clock className="w-5 h-5 text-primary mt-0.5" />
-                  <div>
-                    <p
-                      className="text-xs text-muted-foreground mb-1"
-                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                    >
-                      Estimated Delivery
-                    </p>
-                    <p
-                      className="text-sm text-foreground"
-                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                    >
-                      {trackedOrder.estimatedDelivery ? formatDate(trackedOrder.estimatedDelivery) : 'Calculating...'}
+                      {[trackedOrder.city, trackedOrder.state].filter(Boolean).join(', ')}
                     </p>
                   </div>
                 </div>
@@ -373,7 +403,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                               className="text-xs text-muted-foreground whitespace-nowrap"
                               style={{ fontFamily: 'Cormorant Garamond, serif' }}
                             >
-                              {event.completed ? formatDate(event.timestamp) : 'Pending'}
+                              {!event.completed ? 'Pending' : event.timestamp ? formatDate(event.timestamp) : 'Done'}
                             </p>
                           </div>
                         </div>
@@ -398,14 +428,14 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                 Items in this Order
               </h3>
               <div className="space-y-3">
-                {trackedOrder.items.map((item: any) => (
+                {trackedOrder.items.map((item) => (
                   <div
-                    key={item.productId}
+                    key={item.id}
                     className="flex items-center space-x-4 p-3 bg-secondary/30 rounded-lg"
                   >
                     <img
-                      src={item.productImage}
-                      alt={item.productName}
+                      src={item.image}
+                      alt={item.name}
                       className="w-16 h-16 object-cover rounded-lg"
                     />
                     <div className="flex-1">
@@ -413,7 +443,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                         className="text-foreground"
                         style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                       >
-                        {item.productName}
+                        {item.name}
                       </p>
                       <p
                         className="text-sm text-muted-foreground"
@@ -426,7 +456,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                       className="text-foreground font-medium"
                       style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                     >
-                      ${item.total.toFixed(2)}
+                      ${(item.price * item.quantity).toFixed(2)}
                     </p>
                   </div>
                 ))}

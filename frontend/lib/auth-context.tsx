@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useContext, useState, ReactNode } from 'react';
 import { logActivity } from './activity-logger';
 import { notifyUserRegistered } from './notification-service';
 
@@ -16,6 +16,7 @@ export interface User {
   status?: 'active' | 'inactive';
   approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED'; // For suppliers
   supplierId?: string; // For suppliers
+  avatar?: string;
 }
 
 interface AuthContextType {
@@ -25,42 +26,34 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string; user?: User }>;
   signUp: (email: string, password: string, name: string, accountType: 'user' | 'supplier') => Promise<{ success: boolean; error?: string }>;
   signOut: () => void;
-  updateProfile: (updates: Partial<User>) => void;
+  updateProfile: (updates: Partial<User>) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-
-  // Load user from localStorage on mount
-  useEffect(() => {
-    const storedAuth = localStorage.getItem('styleup_user_auth');
-    if (storedAuth) {
-      try {
-        const { user: storedUser, token: storedToken, expiresAt } = JSON.parse(storedAuth);
-        
-        // Check if token is expired
-        if (expiresAt && Date.now() < expiresAt) {
-          setUser(storedUser);
-          setToken(storedToken);
-        } else {
-          // Token expired, clear storage
-          localStorage.removeItem('styleup_user_auth');
-        }
-      } catch (error) {
-        console.error('Failed to parse stored user auth:', error);
-        localStorage.removeItem('styleup_user_auth');
+// Read the saved login. Done before the first render, otherwise reloading a
+// protected page redirects to the login screen.
+function loadStoredAuth() {
+  const storedAuth = localStorage.getItem('styleup_user_auth');
+  if (storedAuth) {
+    try {
+      const auth = JSON.parse(storedAuth);
+      if (auth.expiresAt && Date.now() < auth.expiresAt) {
+        return auth;
       }
+    } catch (error) {
+      console.error('Failed to parse stored login:', error);
     }
-  }, []);
+    localStorage.removeItem('styleup_user_auth');
+  }
+  return null;
+}
 
-  // User auth is now saved in signIn, not here
-  useEffect(() => {
-    // This prevents overwriting the token
-  }, [user]);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [storedAuth] = useState(loadStoredAuth);
+  const [user, setUser] = useState<User | null>(storedAuth?.user ?? null);
+  const [token, setToken] = useState<string | null>(storedAuth?.token ?? null);
 
   const signIn = async (email: string, password: string): Promise<{ success: boolean; error?: string; user?: User }> => {
     try {
@@ -76,7 +69,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       const data = await response.json();
-      console.log('🔵 Backend response:', data);
 
       if (data.success && data.data) {
         const userData = data.data.user;
@@ -163,7 +155,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       const data = await response.json();
-      console.log('🔵 Backend registration response:', data);
 
       if (data.success && data.data) {
         const userData = data.data.user;
@@ -235,16 +226,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('styleup_user_auth');
   };
 
-  const updateProfile = async (updates: Partial<User>) => {
+  const updateProfile = async (updates: Partial<User>): Promise<{ success: boolean; error?: string }> => {
     if (!user) {
-      return;
+      return { success: false, error: 'User not logged in' };
     }
 
     try {
       // Get stored auth token
       const storedAuth = localStorage.getItem('styleup_user_auth');
       if (!storedAuth) {
-        return;
+        return { success: false, error: 'Authentication token not found' };
       }
 
       const { token } = JSON.parse(storedAuth);
@@ -280,9 +271,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           action: 'profile_update',
           details: 'Profile information updated'
         });
+
+        return { success: true };
       }
+
+      return { success: false, error: data.message || 'Failed to update profile' };
     } catch (error) {
       console.error('Profile update error:', error);
+      return { success: false, error: 'Failed to connect to server' };
     }
   };
 
@@ -322,7 +318,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           userName: user.name,
           userEmail: user.email,
           accountType: user.accountType,
-          action: 'password_update',
+          action: 'password_change',
           details: 'Password updated'
         });
 

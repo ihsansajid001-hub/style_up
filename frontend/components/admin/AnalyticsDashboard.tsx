@@ -5,20 +5,13 @@ import {
   TrendingDown,
   DollarSign,
   ShoppingCart,
-  Users,
-  Package,
   Eye,
   MousePointer,
   BarChart3,
-  Calendar,
-  Download,
-  Filter
-} from 'lucide-react';
+  Download} from 'lucide-react';
 import { 
   LineChart, 
   Line, 
-  BarChart, 
-  Bar,
   PieChart,
   Pie,
   Cell,
@@ -283,7 +276,7 @@ export function AnalyticsDashboard() {
                 fill="#8884d8"
                 dataKey="value"
               >
-                {categoryData.map((entry, index) => (
+                {categoryData.map((_, index) => (
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
               </Pie>

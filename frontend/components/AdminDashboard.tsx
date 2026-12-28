@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { 
   Users, Store, Package, ShoppingCart, DollarSign, TrendingUp, 
   LayoutDashboard, BarChart3, Settings, LogOut, Bell, Clock, 
-  Activity, Trash2, ChevronRight, Moon, Sun 
+  Activity, Trash2, ChevronRight, Moon, Sun, User, Lock
 } from 'lucide-react';
 import { useAdminAuth } from '../lib/admin-auth-context';
 import { useTheme } from '../lib/theme-context';
@@ -133,7 +133,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     onNavigate('home');
   };
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     // Validate passwords if changing
     if (profileData.newPassword) {
       if (profileData.newPassword !== profileData.confirmPassword) {
@@ -146,26 +146,23 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
       }
       
       // Update password
-      updateAdminPassword(profileData.currentPassword, profileData.newPassword).then(result => {
-        if (result.success) {
-          toast.success('Password updated successfully');
-          // Reset password fields
-          setProfileData({
-            ...profileData,
-            currentPassword: '',
-            newPassword: '',
-            confirmPassword: ''
-          });
-        } else {
-          toast.error(result.error || 'Failed to update password');
-        }
-      });
+      const passwordResult = await updateAdminPassword(profileData.currentPassword, profileData.newPassword);
+      if (!passwordResult.success) {
+        toast.error(passwordResult.error || 'Failed to update password');
+        return;
+      }
+      toast.success('Password updated successfully');
+      setProfileData(prev => ({ ...prev, currentPassword: '', newPassword: '', confirmPassword: '' }));
     }
 
     // Update profile info
-    const { currentPassword, newPassword, confirmPassword, ...profileUpdates } = profileData;
-    updateAdminProfile(profileUpdates);
-    
+    const { name, email, avatar } = profileData;
+    const profileResult = await updateAdminProfile({ name, email, avatar });
+    if (!profileResult.success) {
+      toast.error(profileResult.error || 'Failed to update profile');
+      return;
+    }
+
     toast.success('Profile updated successfully');
     setShowEditProfile(false);
   };
