@@ -1,7 +1,8 @@
 // Supplier API Service - Real-time data from backend
 import { productSyncService } from './product-sync-service';
+import { API_URL } from './config';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+const API_BASE_URL = API_URL;
 
 // Get supplier token from localStorage
 const getSupplierToken = (): string | null => {

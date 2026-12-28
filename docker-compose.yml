@@ -1,0 +1,44 @@
+# Local development: database, backend and phpMyAdmin with one command.
+#   docker compose up
+# The ports are only open on this computer. The password is for local use only.
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: styleup-local
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    command: sh -c "php database/migrate.php --demo && apache2-foreground"
+    environment:
+      DB_HOST: db
+      DB_NAME: style_up_db
+      DB_USER: root
+      DB_PASS: styleup-local
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    environment:
+      PMA_HOST: db
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - db
+
+volumes:
+  db-data:

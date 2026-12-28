@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Upload } from 'lucide-react';
 import { toast } from 'sonner';
+import { API_URL } from '../lib/config';
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -39,7 +40,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+        const API_BASE_URL = API_URL;
         const response = await fetch(`${API_BASE_URL}/categories/get-all.php`);
         const data = await response.json();
         

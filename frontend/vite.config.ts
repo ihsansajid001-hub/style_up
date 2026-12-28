@@ -1,9 +1,13 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // Only used by the dev server, so it has no VITE_ prefix and never reaches the browser
+  const backendUrl = loadEnv(mode, __dirname, 'BACKEND_').BACKEND_URL || 'http://localhost:8080';
+
+  return {
   plugins: [react()],
   
   resolve: {
@@ -25,9 +29,12 @@ export default defineConfig({
     proxy: {
       // Proxy API requests to backend during development
       '/api': {
-        target: 'http://localhost/styleup-api',
+        target: backendUrl,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+      '/uploads': {
+        target: backendUrl,
+        changeOrigin: true,
       },
     },
   },
@@ -81,4 +88,5 @@ export default defineConfig({
   css: {
     postcss: './postcss.config.js',
   },
+  };
 });

@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL;
+import { API_URL } from './config';
+
 
 // Helper function to get auth token
 function getAuthToken(): string | null {

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import { logActivity } from './activity-logger';
+import { API_URL } from './config';
 
 export interface Admin {
   id: string;
@@ -45,7 +46,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const adminSignIn = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
       // Call the real backend API
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      const apiUrl = API_URL;
       console.log('Admin login API URL:', `${apiUrl}/admin/login.php`);
       
       const response = await fetch(`${apiUrl}/admin/login.php`, {
@@ -120,7 +121,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   // Send a change to the backend with the saved admin token
   const adminRequest = async (endpoint: string, body: object) => {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+    const apiUrl = API_URL;
     const { token } = JSON.parse(localStorage.getItem('styleup_admin_auth') || '{}');
     const response = await fetch(`${apiUrl}${endpoint}`, {
       method: 'POST',

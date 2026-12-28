@@ -1,5 +1,7 @@
+import { API_URL } from './config';
+
 // Centralized Trash Management System - Connected to Backend API
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
+const API_BASE_URL = API_URL;
 
 export type TrashItemType = 'user' | 'product' | 'supplier' | 'order';
 

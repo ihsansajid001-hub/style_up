@@ -5,6 +5,7 @@ import { Product } from '../lib/mock-data';
 import { useProducts } from '../lib/products-context';
 import { ProductCard } from './ProductCard';
 import { PaintingsShop } from './PaintingsShop';
+import { API_URL } from '../lib/config';
 
 interface ShopPageProps {
   initialCategory?: string;
@@ -27,7 +28,7 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
 
   const loadCategories = async () => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      const apiUrl = API_URL;
       const response = await fetch(`${apiUrl}/categories/get-all.php`);
       const data = await response.json();
       

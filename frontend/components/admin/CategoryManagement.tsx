@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Edit, Trash2, Search, Tag, Eye, EyeOff, Package } from 'lucide-react';
 import { toast } from 'sonner';
+import { API_URL } from '../../lib/config';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+const API_BASE_URL = API_URL;
 
 interface Category {
   id: number;

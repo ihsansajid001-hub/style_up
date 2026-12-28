@@ -1,9 +1,11 @@
+import { API_URL } from './config';
+
 /**
  * Payment Method API Service
  * Handles all payment method related API calls
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
+const API_BASE_URL = API_URL;
 
 /**
  * Get auth token from localStorage

@@ -7,6 +7,7 @@ import { ProductCard } from './ProductCard';
 import { ProductCarousel } from './ProductCarousel';
 import { ProductDetailModal } from './ProductDetailModal';
 import { useRef, useState, useEffect } from 'react';
+import { API_URL } from '../lib/config';
 
 interface HomePageProps {
   onNavigate: (page: string) => void;
@@ -25,7 +26,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+        const apiUrl = API_URL;
         const response = await fetch(`${apiUrl}/categories/get-all.php`);
         const data = await response.json();
         

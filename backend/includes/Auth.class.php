@@ -17,7 +17,7 @@ class Auth {
      * created once per installation in config/.jwt_secret (ignored by git).
      */
     private static function loadSecretKey() {
-        $secret = getenv('JWT_SECRET');
+        $secret = Env::get('JWT_SECRET');
         if (is_string($secret) && strlen($secret) >= 32) {
             return $secret;
         }

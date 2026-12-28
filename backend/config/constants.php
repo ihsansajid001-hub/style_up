@@ -17,17 +17,6 @@ define('ALLOWED_IMAGE_TYPES', ['image/jpeg', 'image/png', 'image/gif', 'image/we
 define('DEFAULT_PAGE_SIZE', 20);
 define('MAX_PAGE_SIZE', 100);
 
-// Email settings (for future use)
-define('SMTP_HOST', 'smtp.gmail.com');
-define('SMTP_PORT', 587);
-define('SMTP_USER', 'your_email@gmail.com');
-define('SMTP_PASS', 'your_app_password');
-define('SMTP_FROM', 'noreply@styleup.com');
-
-// Admin settings
-define('ADMIN_EMAIL', 'admin@styleup.com');
-define('ADMIN_DEFAULT_PASSWORD', 'Admin@123');
-
 // Timezone
 date_default_timezone_set('UTC');
 ?>

@@ -2,8 +2,9 @@
 import { productSyncService } from './product-sync-service';
 import type { Order } from './data-store';
 import { toOrder } from './order-mapper';
+import { API_URL } from './config';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+const API_BASE_URL = API_URL;
 
 // Get admin token from localStorage
 const getAdminToken = (): string | null => {

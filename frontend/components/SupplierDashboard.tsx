@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { AddProductModal } from './AddProductModal';
 import { SupplierOrderManagement } from './supplier/SupplierOrderManagement';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart as ReBarChart, Bar } from 'recharts';
+import { API_URL } from '../lib/config';
 
 interface SupplierDashboardProps {
   onNavigate: (page: string) => void;
@@ -45,7 +46,6 @@ interface Notification {
   data?: any;
 }
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
 
 export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
   const { user, token, signOut } = useAuth();

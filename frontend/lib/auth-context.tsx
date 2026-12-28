@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import { logActivity } from './activity-logger';
 import { notifyUserRegistered } from './notification-service';
+import { API_URL } from './config';
 
 export interface User {
   id: string;
@@ -60,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log('🔵 SignIn attempt:', email);
       
       // Call the real backend API
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/login.php`, {
+      const response = await fetch(`${API_URL}/auth/login.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -146,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       
       // Call the real backend API
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/register.php`, {
+      const response = await fetch(`${API_URL}/auth/register.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -241,7 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { token } = JSON.parse(storedAuth);
 
       // Call backend API to update profile
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/update-profile.php`, {
+      const response = await fetch(`${API_URL}/auth/update-profile.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -297,7 +298,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { token } = JSON.parse(storedAuth);
 
       // Call backend API to update password
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/update-password.php`, {
+      const response = await fetch(`${API_URL}/auth/update-password.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

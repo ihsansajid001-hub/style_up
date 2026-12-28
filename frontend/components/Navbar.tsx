@@ -6,6 +6,7 @@ import { useTheme } from '../lib/theme-context';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SearchOverlay } from './SearchOverlay';
 import { NotificationButton } from './NotificationButton';
+import { API_URL } from '../lib/config';
 
 interface NavbarProps {
   currentPage: string;
@@ -32,7 +33,7 @@ export function Navbar({ currentPage, onNavigate }: NavbarProps) {
 
   const loadCategories = async () => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup-api/api';
+      const apiUrl = API_URL;
       const response = await fetch(`${apiUrl}/categories/get-all.php`);
       const data = await response.json();
       

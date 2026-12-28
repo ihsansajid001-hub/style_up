@@ -31,6 +31,7 @@ import { ProductDetailPage } from './components/ProductDetailPage';
 import { Toaster } from './components/ui/sonner';
 import { Product } from './lib/mock-data';
 import { toast } from 'sonner';
+import { API_URL } from './lib/config';
 
 function AppContent() {
   const { user } = useAuth();
@@ -49,7 +50,7 @@ function AppContent() {
 
   const loadCategories = async () => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/styleup/backend/api';
+      const apiUrl = API_URL;
       const response = await fetch(`${apiUrl}/categories/get-all.php`);
       const data = await response.json();
       

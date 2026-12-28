@@ -18,6 +18,7 @@ import { TrashManagement } from './admin/TrashManagement';
 import { AdminNotifications } from './admin/AdminNotifications';
 import { PendingApproval } from './admin/PendingApproval';
 import { CategoryManagement } from './admin/CategoryManagement';
+import { API_URL } from '../lib/config';
 
 interface AdminDashboardProps {
   onNavigate: (page: string) => void;
@@ -91,7 +92,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
         return;
       }
 
-      const apiUrl = `${import.meta.env.VITE_API_URL}/admin/dashboard-stats.php`;
+      const apiUrl = `${API_URL}/admin/dashboard-stats.php`;
       console.log('Fetching dashboard stats from:', apiUrl);
 
       const response = await fetch(apiUrl, {
