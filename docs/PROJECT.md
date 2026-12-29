@@ -122,7 +122,7 @@ PostgreSQL (Supabase) details: yes/no columns are 0 or 1, capital letters matter
 ## Known limits
 
 Not tested yet:
-- The API was tested on a real PostgreSQL engine that runs inside the tests (PGlite), through a small stand-in for PHP's PostgreSQL driver. Not yet on Supabase itself, Apache or Docker.
+- The API was tested with PHP 8.3 for Windows on a local PostgreSQL engine (PGlite). Not yet on Supabase itself, Apache or Docker.
 - Email was tested with a local test mailbox, not yet with a real email service and its encryption (TLS).
 - The PHPUnit tests were run with a small stand-in for PHPUnit, not with PHPUnit itself.
 
