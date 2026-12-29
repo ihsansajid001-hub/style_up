@@ -205,7 +205,7 @@ export function SearchOverlay({ isOpen, onClose, onNavigate }: SearchOverlayProp
                           {/* Price */}
                           <div className="text-right flex-shrink-0">
                             <p className="text-foreground">
-                              ${product.price.toFixed(2)}
+                              €{product.price.toFixed(2)}
                             </p>
                             <div className="flex items-center justify-end text-xs text-muted-foreground mt-1">
                               <span>⭐</span>

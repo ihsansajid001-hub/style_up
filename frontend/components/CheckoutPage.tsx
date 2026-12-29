@@ -1,20 +1,11 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, CreditCard, Check, ChevronLeft, Lock, Wallet, Smartphone, DollarSign, Trash2, Star, Edit2 } from 'lucide-react';
+import { MapPin, CreditCard, Check, ChevronLeft, Lock, Truck, Trash2, Star, Edit2 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useCart } from '../lib/cart-context';
 import { toast } from 'sonner';
 import { calculatePricing } from '../lib/pricing';
-import { createOrder } from '../lib/order-api-service';
-import { 
-  getAllPaymentMethods, 
-  savePaymentMethod, 
-  deletePaymentMethod,
-  setDefaultPaymentMethod,
-  createPayment,
-  formatCardNumber,
-  getPaymentTypeLabel
-} from '../lib/payment-api-service';
+import { createOrder, getPaymentMethods, cancelPayment, OPEN_PAYMENT } from '../lib/order-api-service';
 import {
   getAllAddresses,
   createAddress,
@@ -25,15 +16,21 @@ import {
 } from '../lib/address-api-service';
 import { AddressModal } from './AddressModal';
 
-interface SavedPaymentMethod {
-  payment_method_id: number;
-  payment_type: 'CREDIT_CARD' | 'DEBIT_CARD' | 'PAYPAL' | 'CASH_ON_DELIVERY';
-  card_holder_name: string;
-  card_last_four?: string;
-  expiry_date?: string;
-  is_default: boolean;
-  created_at: string;
-}
+type PaymentChoice = 'STRIPE' | 'CASH_ON_DELIVERY';
+
+// The guest form survives the trip to the payment page, but not closing the browser
+const GUEST_FORM = 'styleup_guest_form';
+const emptyGuest = { name: '', email: '', phone: '', address_line: '', postal_code: '', city: '', country: 'Belgium' };
+
+const guestFields: Array<{ name: keyof typeof emptyGuest; label: string; type?: string; autoComplete: string; required?: boolean; wide?: boolean }> = [
+  { name: 'name', label: 'Full name', autoComplete: 'name', required: true, wide: true },
+  { name: 'email', label: 'Email address', type: 'email', autoComplete: 'email', required: true },
+  { name: 'phone', label: 'Phone (optional)', type: 'tel', autoComplete: 'tel' },
+  { name: 'address_line', label: 'Street and number', autoComplete: 'street-address', required: true, wide: true },
+  { name: 'postal_code', label: 'Postal code', autoComplete: 'postal-code', required: true },
+  { name: 'city', label: 'City', autoComplete: 'address-level2', required: true },
+  { name: 'country', label: 'Country', autoComplete: 'country-name', required: true, wide: true },
+];
 
 interface CheckoutPageProps {
   onNavigate: (page: string) => void;
@@ -49,28 +46,55 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [saveCard, setSaveCard] = useState(false);
-  const [useSavedPaymentMethod, setUseSavedPaymentMethod] = useState(false);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<SavedPaymentMethod | null>(null);
-  const [savedPaymentMethods, setSavedPaymentMethods] = useState<SavedPaymentMethod[]>([]);
   const [orderNumber, setOrderNumber] = useState('');
   const [orderTotal, setOrderTotal] = useState(0);
-  const [, setIsLoadingPaymentMethods] = useState(false);
-
-  const [paymentMethod, setPaymentMethod] = useState('card');
-  const [cardDetails, setCardDetails] = useState({
-    number: '',
-    name: '',
-    expiry: '',
-    cvv: ''
+  const [stripeReady, setStripeReady] = useState<boolean | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentChoice>('STRIPE');
+  const [guest, setGuest] = useState(() => {
+    try {
+      return { ...emptyGuest, ...JSON.parse(sessionStorage.getItem(GUEST_FORM) || '{}') };
+    } catch {
+      return emptyGuest;
+    }
   });
 
   const { shipping, tax, total: finalTotal } = calculatePricing(total);
 
-  // Load addresses and payment methods on mount
   useEffect(() => {
-    loadAddresses();
-    loadPaymentMethods();
+    if (user) loadAddresses();
+  }, [user?.id]);
+
+  useEffect(() => {
+    getPaymentMethods()
+      .then(methods => {
+        setStripeReady(methods.stripe);
+        if (!methods.stripe) setPaymentMethod('CASH_ON_DELIVERY');
+      })
+      .catch(() => {
+        setStripeReady(false);
+        setPaymentMethod('CASH_ON_DELIVERY');
+      });
+
+    // Back from the payment page without paying: close it, so the products are free again
+    const sessionId = sessionStorage.getItem(OPEN_PAYMENT);
+    if (sessionId) {
+      sessionStorage.removeItem(OPEN_PAYMENT);
+      cancelPayment(sessionId)
+        .then(result => {
+          if (result.payment_status === 'COMPLETED' || result.payment_status === 'PENDING') {
+            sessionStorage.setItem(OPEN_PAYMENT, sessionId);
+            onNavigate(`order-confirmation?session_id=${sessionId}`);
+            return;
+          }
+          toast.info('You did not pay, so nothing was ordered. Your cart is still here.');
+        })
+        .catch(() => {}); // The server closes it by itself after half an hour
+    }
+
+    // With the browser's back button this page can come back exactly as it was left
+    const reload = (event: PageTransitionEvent) => event.persisted && window.location.reload();
+    window.addEventListener('pageshow', reload);
+    return () => window.removeEventListener('pageshow', reload);
   }, []);
 
   const loadAddresses = async () => {
@@ -87,25 +111,6 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
       toast.error('Failed to load addresses');
     } finally {
       setIsLoadingAddresses(false);
-    }
-  };
-
-  const loadPaymentMethods = async () => {
-    try {
-      setIsLoadingPaymentMethods(true);
-      const methods = await getAllPaymentMethods();
-      setSavedPaymentMethods(methods);
-      
-      // Auto-select default payment method
-      const defaultMethod = methods.find(m => m.is_default);
-      if (defaultMethod) {
-        setSelectedPaymentMethod(defaultMethod);
-        setUseSavedPaymentMethod(true);
-      }
-    } catch (error: any) {
-      console.error('Failed to load payment methods:', error);
-    } finally {
-      setIsLoadingPaymentMethods(false);
     }
   };
 
@@ -141,150 +146,50 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
     }
   };
 
-  const handleDeletePaymentMethod = async (methodId: number) => {
-    try {
-      await deletePaymentMethod(methodId);
-      toast.success('Payment method deleted');
-      loadPaymentMethods();
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to delete payment method');
-    }
-  };
-
-  const handleSetDefaultPaymentMethod = async (methodId: number) => {
-    try {
-      await setDefaultPaymentMethod(methodId);
-      toast.success('Default payment method updated');
-      loadPaymentMethods();
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update default payment method');
-    }
-  };
-
-  const handleCardInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    
-    // Format card number
-    if (name === 'number') {
-      const formatted = value.replace(/\s/g, '').replace(/(\d{4})/g, '$1 ').trim();
-      setCardDetails(prev => ({ ...prev, [name]: formatted }));
-    }
-    // Format expiry
-    else if (name === 'expiry') {
-      const formatted = value.replace(/\D/g, '').replace(/(\d{2})(\d)/, '$1/$2').substr(0, 5);
-      setCardDetails(prev => ({ ...prev, [name]: formatted }));
-    }
-    // Format CVV
-    else if (name === 'cvv') {
-      const formatted = value.replace(/\D/g, '').substr(0, 3);
-      setCardDetails(prev => ({ ...prev, [name]: formatted }));
-    }
-    else {
-      setCardDetails(prev => ({ ...prev, [name]: value }));
-    }
-  };
-
-  const handlePlaceOrder = async () => {
-    if (!user) return;
-
-    if (!selectedAddress) {
+  const handleContinue = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (user && !selectedAddress) {
       toast.error('Please select a delivery address');
       return;
     }
+    if (!user) sessionStorage.setItem(GUEST_FORM, JSON.stringify(guest));
+    setStep(2);
+  };
 
-    // Validate payment method
-    if (!useSavedPaymentMethod && paymentMethod === 'card') {
-      if (!cardDetails.number || !cardDetails.name || !cardDetails.expiry || !cardDetails.cvv) {
-        toast.error('Please fill in all card details');
-        return;
-      }
-    }
-
-    if (useSavedPaymentMethod && !selectedPaymentMethod) {
-      toast.error('Please select a saved payment method');
-      return;
-    }
-
+  const handlePlaceOrder = async () => {
+    if (user && !selectedAddress) return;
     setIsProcessing(true);
 
     try {
-      // Prepare order data for backend API
-      const orderData = {
+      const { name, email, phone, ...address } = guest;
+      const { data } = await createOrder({
         items: items.map(item => ({
           product_id: parseInt(item.id),
           quantity: item.quantity
         })),
-        address_id: selectedAddress.address_id, // Use the address ID from database
-        shipping_method: 'Standard Shipping'
-      };
+        ...(user ? { address_id: selectedAddress!.address_id } : { guest: { name, email, phone }, address }),
+        shipping_method: 'Standard Shipping',
+        payment_method: paymentMethod
+      });
 
-      // Create order in backend database
-      const response = await createOrder(orderData);
-
-      if (response.success) {
-        const orderNumber = response.data.order_number;
-        const orderId = response.data.order_id;
-        
-        // Handle payment method saving (optional - don't block order if it fails)
-        let paymentMethodId: number | null = null;
-        
-        if (useSavedPaymentMethod && selectedPaymentMethod) {
-          // Use existing saved payment method
-          paymentMethodId = selectedPaymentMethod.payment_method_id;
-        } else if (saveCard && paymentMethod === 'card') {
-          // Only save if user explicitly checked "Save card"
-          try {
-            const lastFour = cardDetails.number.replace(/\s/g, '').slice(-4);
-            const savedMethod = await savePaymentMethod({
-              payment_type: 'CREDIT_CARD',
-              card_holder_name: cardDetails.name,
-              card_last_four: lastFour,
-              expiry_date: cardDetails.expiry,
-              is_default: savedPaymentMethods.length === 0
-            });
-            paymentMethodId = savedMethod.payment_method_id;
-            toast.success('💳 Payment method saved for future use!');
-            loadPaymentMethods();
-          } catch (error: any) {
-            console.error('Failed to save payment method:', error);
-            // Continue without payment method - it's optional
-          }
-        }
-
-        // Create payment record (only if we have a payment method ID)
-        if (paymentMethodId) {
-          try {
-            await createPayment({
-              order_id: orderId,
-              payment_method_id: paymentMethodId,
-              subtotal: Number(response.data.total_amount)
-            });
-          } catch (error) {
-            console.error('Failed to create payment record:', error);
-            // Continue - payment record is optional
-          }
-        }
-        
-        setOrderTotal(Number(response.data.total_amount));
-        setOrderNumber(orderNumber);
-        clearCart();
-        setStep(3);
-        toast.success('Order placed successfully!');
-      } else {
-        toast.error(response.message || 'Failed to place order');
+      if (data.checkout_url) {
+        // The cart stays until the payment is confirmed
+        sessionStorage.setItem(OPEN_PAYMENT, data.session_id);
+        window.location.assign(data.checkout_url);
+        return;
       }
-    } catch (error: any) {
-      console.error('Order creation error:', error);
-      toast.error(error.message || 'Failed to place order. Please try again.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
 
-  if (!user) {
-    onNavigate('login');
-    return null;
-  }
+      setOrderTotal(Number(data.total_amount));
+      setOrderNumber(data.order_number);
+      sessionStorage.removeItem(GUEST_FORM);
+      clearCart();
+      setStep(3);
+      toast.success('Order placed successfully!');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to place order. Please try again.');
+    }
+    setIsProcessing(false);
+  };
 
   if (items.length === 0 && step !== 3) {
     onNavigate('cart');
@@ -379,7 +284,34 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   </h2>
                 </div>
 
-                <div className="space-y-4">
+                {!user && (
+                  <form id="guest-form" onSubmit={handleContinue} className="space-y-4">
+                    <p className="text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                      You can order without an account. Already have one?{' '}
+                      <button type="button" onClick={() => onNavigate('login')} className="text-primary underline">Log in</button>
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {guestFields.map(field => (
+                        <label key={field.name} className={`block ${field.wide ? 'sm:col-span-2' : ''}`}>
+                          <span className="block mb-1 text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                            {field.label}
+                          </span>
+                          <input
+                            type={field.type || 'text'}
+                            autoComplete={field.autoComplete}
+                            required={field.required}
+                            maxLength={field.name === 'phone' || field.name === 'postal_code' ? 20 : 100}
+                            value={guest[field.name]}
+                            onChange={(e) => setGuest({ ...guest, [field.name]: e.target.value })}
+                            className="w-full px-4 py-3 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </form>
+                )}
+
+                {user && <div className="space-y-4">
                   {isLoadingAddresses ? (
                     <div className="text-center py-8 text-muted-foreground">
                       Loading addresses...
@@ -497,16 +429,12 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                       </button>
                     </>
                   )}
-                </div>
+                </div>}
 
                 <button
-                  onClick={() => {
-                    if (!selectedAddress) {
-                      toast.error('Please select a delivery address');
-                      return;
-                    }
-                    setStep(2);
-                  }}
+                  type={user ? 'button' : 'submit'}
+                  form={user ? undefined : 'guest-form'}
+                  onClick={user ? () => handleContinue() : undefined}
                   className="w-full bg-primary text-primary-foreground py-4 rounded-lg hover:bg-primary/90 transition-colors"
                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                 >
@@ -535,41 +463,17 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                 {/* Payment Method Selection */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {[
-                    { 
-                      value: 'card', 
-                      label: 'Card Payment', 
-                      desc: 'Visa, Mastercard, AMEX', 
-                      icon: CreditCard 
-                    },
-                    { 
-                      value: 'paypal', 
-                      label: 'PayPal', 
-                      desc: 'Fast & secure payment', 
-                      icon: Wallet 
-                    },
-                    { 
-                      value: 'apple', 
-                      label: 'Apple Pay', 
-                      desc: 'One-tap checkout', 
-                      icon: Smartphone 
-                    },
-                    { 
-                      value: 'google', 
-                      label: 'Google Pay', 
-                      desc: 'Quick & easy payment', 
-                      icon: Smartphone 
-                    },
-                    { 
-                      value: 'crypto', 
-                      label: 'Cryptocurrency', 
-                      desc: 'Bitcoin, Ethereum', 
-                      icon: Wallet 
-                    },
-                    { 
-                      value: 'cod', 
-                      label: 'Cash on Delivery', 
-                      desc: 'Pay when you receive', 
-                      icon: DollarSign 
+                    ...(stripeReady ? [{
+                      value: 'STRIPE' as PaymentChoice,
+                      label: 'Pay online',
+                      desc: 'Card, Bancontact, iDEAL and other ways, on the secure page of Stripe',
+                      icon: CreditCard
+                    }] : []),
+                    {
+                      value: 'CASH_ON_DELIVERY' as PaymentChoice,
+                      label: 'Cash on Delivery',
+                      desc: 'Pay when you receive your order',
+                      icon: Truck
                     }
                   ].map((method) => (
                     <button
@@ -617,392 +521,19 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   ))}
                 </div>
 
-                {/* Saved Payment Methods Section */}
-                {paymentMethod === 'card' && savedPaymentMethods.length > 0 && (
-                  <div className="space-y-4 pt-4 border-t border-border">
-                    <div className="flex items-center justify-between">
-                      <h3 
-                        className="text-lg text-foreground"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        💳 Saved Payment Methods
-                      </h3>
-                      <button
-                        onClick={() => setUseSavedPaymentMethod(!useSavedPaymentMethod)}
-                        className="text-sm text-primary hover:text-primary/80 transition-colors"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      >
-                        {useSavedPaymentMethod ? 'Use new card' : 'Use saved card'}
-                      </button>
-                    </div>
-
-                    {useSavedPaymentMethod && (
-                      <div className="space-y-3">
-                        {savedPaymentMethods.map((method) => (
-                          <div
-                            key={method.payment_method_id}
-                            onClick={() => setSelectedPaymentMethod(method)}
-                            className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                              selectedPaymentMethod?.payment_method_id === method.payment_method_id
-                                ? 'border-primary bg-primary/5'
-                                : 'border-border hover:border-primary/50'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center space-x-3 flex-1">
-                                <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
-                                  <CreditCard className="w-6 h-6 text-primary" />
-                                </div>
-                                <div className="flex-1">
-                                  <div className="flex items-center space-x-2 mb-1">
-                                    <span 
-                                      className="text-foreground font-medium"
-                                      style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                                    >
-                                      {getPaymentTypeLabel(method.payment_type)}
-                                    </span>
-                                    {!!method.is_default && (
-                                      <span className="flex items-center space-x-1 px-2 py-0.5 text-xs rounded-full bg-primary/10 text-primary">
-                                        <Star className="w-3 h-3 fill-current" />
-                                        <span>Default</span>
-                                      </span>
-                                    )}
-                                  </div>
-                                  <p 
-                                    className="text-sm text-muted-foreground"
-                                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                                  >
-                                    {method.card_last_four ? formatCardNumber(method.card_last_four) : method.card_holder_name}
-                                  </p>
-                                  {method.expiry_date && (
-                                    <p 
-                                      className="text-xs text-muted-foreground"
-                                      style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                                    >
-                                      Expires {method.expiry_date}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex items-center space-x-2">
-                                {!method.is_default && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleSetDefaultPaymentMethod(method.payment_method_id);
-                                    }}
-                                    className="p-2 text-muted-foreground hover:text-primary transition-colors"
-                                    title="Set as default"
-                                  >
-                                    <Star className="w-4 h-4" />
-                                  </button>
-                                )}
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (confirm('Are you sure you want to delete this payment method?')) {
-                                      handleDeletePaymentMethod(method.payment_method_id);
-                                    }
-                                  }}
-                                  className="p-2 text-muted-foreground hover:text-red-500 transition-colors"
-                                  title="Delete"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                                {selectedPaymentMethod?.payment_method_id === method.payment_method_id && (
-                                  <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center">
-                                    <Check className="w-4 h-4 text-primary-foreground" />
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Card Details Form */}
-                {paymentMethod === 'card' && !useSavedPaymentMethod && (
-                  <div className="space-y-4 pt-4">
-                    <div>
-                      <label 
-                        className="block text-sm text-muted-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Card Number
-                      </label>
-                      <input
-                        type="text"
-                        name="number"
-                        value={cardDetails.number}
-                        onChange={handleCardInputChange}
-                        placeholder="1234 5678 9012 3456"
-                        maxLength={19}
-                        className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      />
-                    </div>
-
-                    <div>
-                      <label 
-                        className="block text-sm text-muted-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Cardholder Name
-                      </label>
-                      <input
-                        type="text"
-                        name="name"
-                        value={cardDetails.name}
-                        onChange={handleCardInputChange}
-                        placeholder="John Doe"
-                        className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label 
-                          className="block text-sm text-muted-foreground mb-2"
-                          style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                        >
-                          Expiry Date
-                        </label>
-                        <input
-                          type="text"
-                          name="expiry"
-                          value={cardDetails.expiry}
-                          onChange={handleCardInputChange}
-                          placeholder="MM/YY"
-                          className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                          style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                        />
-                      </div>
-                      <div>
-                        <label 
-                          className="block text-sm text-muted-foreground mb-2"
-                          style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                        >
-                          CVV
-                        </label>
-                        <input
-                          type="text"
-                          name="cvv"
-                          value={cardDetails.cvv}
-                          onChange={handleCardInputChange}
-                          placeholder="123"
-                          className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                          style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Save Payment Method Checkbox - THE FEATURE YOU ASKED FOR! */}
-                    <div className="flex items-start space-x-3 p-4 bg-primary/5 rounded-lg border-2 border-primary/20">
-                      <input
-                        type="checkbox"
-                        id="saveCard"
-                        checked={saveCard}
-                        onChange={(e) => setSaveCard(e.target.checked)}
-                        className="w-5 h-5 mt-0.5 rounded border-border text-primary focus:ring-2 focus:ring-primary cursor-pointer"
-                      />
-                      <label 
-                        htmlFor="saveCard" 
-                        className="flex-1 cursor-pointer"
-                      >
-                        <div className="flex items-center space-x-2 mb-1">
-                          <span 
-                            className="text-foreground font-medium"
-                            style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                          >
-                            💾 Save this payment method for future purchases
-                          </span>
-                        </div>
-                        <p 
-                          className="text-sm text-muted-foreground"
-                          style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                        >
-                          Your card will be securely saved for faster checkout next time. Only the last 4 digits will be stored.
-                        </p>
-                      </label>
-                    </div>
-                  </div>
-                )}
-
-                {/* PayPal Details */}
-                {paymentMethod === 'paypal' && (
-                  <div className="space-y-4 pt-4">
-                    <div>
-                      <label 
-                        className="block text-sm text-muted-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        PayPal Email Address
-                      </label>
-                      <input
-                        type="email"
-                        placeholder="your-email@paypal.com"
-                        className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      />
-                    </div>
-                    <div className="bg-secondary/30 rounded-lg p-4">
-                      <p 
-                        className="text-sm text-muted-foreground"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      >
-                        You will be redirected to PayPal to complete your payment securely.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Apple Pay Details */}
-                {paymentMethod === 'apple' && (
-                  <div className="space-y-4 pt-4">
-                    <div className="bg-secondary/30 rounded-lg p-6 text-center">
-                      <Smartphone className="w-12 h-12 text-primary mx-auto mb-3" />
-                      <p 
-                        className="text-lg text-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Apple Pay
-                      </p>
-                      <p 
-                        className="text-sm text-muted-foreground"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      >
-                        Use Face ID, Touch ID, or your device passcode to complete the payment securely with Apple Pay.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Google Pay Details */}
-                {paymentMethod === 'google' && (
-                  <div className="space-y-4 pt-4">
-                    <div className="bg-secondary/30 rounded-lg p-6 text-center">
-                      <Smartphone className="w-12 h-12 text-primary mx-auto mb-3" />
-                      <p 
-                        className="text-lg text-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Google Pay
-                      </p>
-                      <p 
-                        className="text-sm text-muted-foreground"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      >
-                        Complete your payment using Google Pay. You'll be prompted to authenticate on your device.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Cryptocurrency Details */}
-                {paymentMethod === 'crypto' && (
-                  <div className="space-y-4 pt-4">
-                    <div>
-                      <label 
-                        className="block text-sm text-muted-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Select Cryptocurrency
-                      </label>
-                      <select
-                        className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      >
-                        <option value="btc">Bitcoin (BTC)</option>
-                        <option value="eth">Ethereum (ETH)</option>
-                        <option value="usdt">Tether (USDT)</option>
-                        <option value="bnb">Binance Coin (BNB)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label 
-                        className="block text-sm text-muted-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Your Wallet Address
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"
-                        className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      />
-                    </div>
-                    <div className="bg-secondary/30 rounded-lg p-4">
-                      <p 
-                        className="text-sm text-muted-foreground"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      >
-                        Payment instructions will be sent to your email after placing the order.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Cash on Delivery Details */}
-                {paymentMethod === 'cod' && (
-                  <div className="space-y-4 pt-4">
-                    <div>
-                      <label 
-                        className="block text-sm text-muted-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Contact Phone Number
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="+1 (555) 123-4567"
-                        className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      />
-                    </div>
-                    <div>
-                      <label 
-                        className="block text-sm text-muted-foreground mb-2"
-                        style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
-                      >
-                        Delivery Instructions (Optional)
-                      </label>
-                      <textarea
-                        placeholder="Any special delivery instructions..."
-                        rows={3}
-                        className="w-full px-4 py-3 rounded-lg bg-input-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      />
-                    </div>
-                    <div className="bg-secondary/30 rounded-lg p-4">
-                      <p 
-                        className="text-sm text-muted-foreground"
-                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                      >
-                        💵 Please keep exact change ready. Payment will be collected upon delivery.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 {/* Security Notice */}
-                <div className="flex items-center space-x-2 p-4 bg-green-500/10 rounded-lg text-green-600">
-                  <Lock className="w-5 h-5" />
-                  <span 
-                    className="text-sm"
-                    style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                  >
-                    Your payment information is secure and encrypted
-                  </span>
-                </div>
+                {paymentMethod === 'STRIPE' && (
+                  <div className="flex items-center space-x-2 p-4 bg-green-500/10 rounded-lg text-green-600">
+                    <Lock className="w-5 h-5 flex-shrink-0" />
+                    <span className="text-sm" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                      You pay on Stripe's own page. We never see your card details. Test mode: no real money is taken.
+                    </span>
+                  </div>
+                )}
 
                 <button
                   onClick={handlePlaceOrder}
-                  disabled={isProcessing}
+                  disabled={isProcessing || stripeReady === null}
                   className="w-full bg-primary text-primary-foreground py-4 rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                 >
@@ -1012,7 +543,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                       <span>Processing...</span>
                     </div>
                   ) : (
-                    `Place Order - $${finalTotal.toFixed(2)}`
+                    `${paymentMethod === 'STRIPE' ? 'Continue to payment' : 'Place Order'} - €${finalTotal.toFixed(2)}`
                   )}
                 </button>
               </motion.div>
@@ -1045,17 +576,17 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   className="text-muted-foreground mb-8"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 >
-                  Thank you for your purchase. Your order {orderNumber} of ${orderTotal.toFixed(2)} has been received.
-                  You can follow it in your order history.
+                  Thank you for your purchase. Your order {orderNumber} of €{orderTotal.toFixed(2)} has been received.
+                  {user ? 'You can follow it in your order history.' : 'Write down the order number: with it and your email address you can follow your order.'}
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-4 justify-center">
                   <button
-                    onClick={() => onNavigate('order-history')}
+                    onClick={() => onNavigate(user ? 'order-history' : `order-tracking/${orderNumber}`)}
                     className="px-8 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                   >
-                    View Orders
+                    {user ? 'View Orders' : 'Follow Order'}
                   </button>
                   <button
                     onClick={() => onNavigate('home')}
@@ -1112,7 +643,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                         className="text-sm text-foreground"
                         style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                       >
-                        ${(item.price * item.quantity).toFixed(2)}
+                        €{(item.price * item.quantity).toFixed(2)}
                       </p>
                     </div>
                   ))}
@@ -1123,19 +654,19 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   <div className="flex justify-between text-sm text-muted-foreground">
                     <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Subtotal</span>
                     <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      ${total.toFixed(2)}
+                      €{total.toFixed(2)}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm text-muted-foreground">
                     <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Shipping</span>
                     <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}
+                      {shipping === 0 ? 'Free' : `€${shipping.toFixed(2)}`}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm text-muted-foreground">
                     <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Tax</span>
                     <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      ${tax.toFixed(2)}
+                      €{tax.toFixed(2)}
                     </span>
                   </div>
                   <div className="flex justify-between text-lg text-foreground pt-2 border-t border-border">
@@ -1144,7 +675,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                       className="text-2xl"
                       style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                     >
-                      ${finalTotal.toFixed(2)}
+                      €{finalTotal.toFixed(2)}
                     </span>
                   </div>
                 </div>

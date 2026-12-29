@@ -8,7 +8,7 @@ import { SafeImage } from './SafeImage';
 import { 
   Package, 
   TrendingUp, 
-  DollarSign, 
+  Euro, 
   ShoppingCart, 
   Plus,
   Edit,
@@ -669,11 +669,11 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                 >
                   <div className="flex items-center justify-between mb-4">
                     <div className="p-3 bg-blue-500/10 rounded-lg">
-                      <DollarSign className="w-6 h-6 text-blue-600" />
+                      <Euro className="w-6 h-6 text-blue-600" />
                     </div>
                   </div>
                   <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                    ${stats.totalRevenue.toFixed(2)}
+                    €{stats.totalRevenue.toFixed(2)}
                   </h3>
                   <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                     Total Revenue
@@ -722,7 +722,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                             {order.orderNumber}
                           </p>
                           <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                            {order.items.length} items • ${order.total.toFixed(2)}
+                            {order.items.length} items • €{order.total.toFixed(2)}
                           </p>
                         </div>
                         <span className={`text-xs px-3 py-1 rounded-full border ${
@@ -860,7 +860,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                               {product.category}
                             </td>
                             <td className="px-6 py-4 text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                              ${typeof product.price === 'number' ? product.price.toFixed(2) : parseFloat(product.price).toFixed(2)}
+                              €{typeof product.price === 'number' ? product.price.toFixed(2) : parseFloat(product.price).toFixed(2)}
                             </td>
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-2">
@@ -1026,7 +1026,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                                 <p className="text-xs text-muted-foreground">{product.sales || 0} sales</p>
                               </div>
                             </div>
-                            <p className="text-sm text-primary font-semibold">${((product.sales || 0) * product.price).toFixed(2)}</p>
+                            <p className="text-sm text-primary font-semibold">€{((product.sales || 0) * product.price).toFixed(2)}</p>
                           </motion.div>
                         ))}
                     </div>
@@ -1096,7 +1096,7 @@ export function SupplierDashboard({ onNavigate }: SupplierDashboardProps) {
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Price</p>
-                    <p className="text-foreground font-medium">${viewingProduct.price.toFixed(2)}</p>
+                    <p className="text-foreground font-medium">€{viewingProduct.price.toFixed(2)}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Stock</p>

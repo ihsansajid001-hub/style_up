@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Eye, Store, Package, DollarSign, Mail, Phone, Calendar, Edit, Trash2, User, Plus, X } from 'lucide-react';
+import { Search, Eye, Store, Package, Euro, Mail, Phone, Calendar, Edit, Trash2, User, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAllSuppliers, createSupplier, updateSupplier, deleteSupplier } from '../../lib/admin-api-service';
 
@@ -226,8 +226,8 @@ export function SupplierManagement() {
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
-                      <DollarSign className="w-4 h-4 text-green-600" />
-                      <span className="text-foreground font-medium">${(supplier.totalEarnings || 0).toLocaleString()}</span>
+                      <Euro className="w-4 h-4 text-green-600" />
+                      <span className="text-foreground font-medium">€{(supplier.totalEarnings || 0).toLocaleString()}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -366,8 +366,8 @@ export function SupplierManagement() {
                     <p className="text-sm text-muted-foreground">Products</p>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/30 text-center">
-                    <DollarSign className="w-6 h-6 text-green-600 mx-auto mb-2" />
-                    <p className="text-2xl font-semibold text-foreground">${(viewingSupplier.totalEarnings || 0).toLocaleString()}</p>
+                    <Euro className="w-6 h-6 text-green-600 mx-auto mb-2" />
+                    <p className="text-2xl font-semibold text-foreground">€{(viewingSupplier.totalEarnings || 0).toLocaleString()}</p>
                     <p className="text-sm text-muted-foreground">Earnings</p>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/30 text-center">

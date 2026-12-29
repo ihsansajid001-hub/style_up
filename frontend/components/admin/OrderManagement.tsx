@@ -11,12 +11,21 @@ import {
   Calendar,
   User,
   MapPin,
-  Phone
+  Phone,
+  Mail
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Order } from '../../lib/data-store';
-import { getAllOrders, updateOrderStatus, deleteOrder } from '../../lib/admin-api-service';
+import { getAllOrders, updateOrderStatus, deleteOrder, refundOrder } from '../../lib/admin-api-service';
 import { getStatusColor, getPaymentStatusColor } from '../../lib/orders-data';
+
+const paymentNames = { STRIPE: 'Online (Stripe)', CASH_ON_DELIVERY: 'Cash on delivery', DEMO: 'Demo, nothing was paid' };
+
+// Customers type their own name and address, so it must not become part of the page
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
+
+// Quotes a value and stops spreadsheet programs from running it as a formula
+const csvText = (text: string) => `"${text.replace(/"/g, '""').replace(/^(?=[=+\-@\t\r])/, "'")}"`;
 
 export function OrderManagement() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -57,14 +66,25 @@ export function OrderManagement() {
       toast.error(error.message || 'Failed to update order status');
       return;
     }
-    setOrders(orders.map(order => 
-      order.id === orderId ? { ...order, status: newStatus } : order
-    ));
-    // Also update selectedOrder if it's the same order
-    if (selectedOrder && selectedOrder.id === orderId) {
-      setSelectedOrder({ ...selectedOrder, status: newStatus });
-    }
+    // The payment can change along: cash is paid on delivery
+    const updated = await getAllOrders().catch(() => orders.map(order => order.id === orderId ? { ...order, status: newStatus } : order));
+    setOrders(updated);
+    setSelectedOrder(updated.find(order => order.id === orderId) || null);
     toast.success('Order status updated successfully');
+  };
+
+  // Pay the customer back through Stripe
+  const handleRefund = async (order: Order) => {
+    const reason = prompt(`Refund €${order.total.toFixed(2)} to ${order.shippingAddress.fullName}? This cannot be undone.\n\nReason (the customer can read this):`);
+    if (reason === null) return;
+    try {
+      await refundOrder(order.id, reason);
+      toast.success('Refunded. The customer gets the money back');
+      setSelectedOrder(null);
+      await loadOrders();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to refund the order');
+    }
   };
 
   // Handle delete order
@@ -119,11 +139,11 @@ export function OrderManagement() {
               <td><strong>Date:</strong> ${new Date(order.date).toLocaleDateString()}</td>
             </tr>
             <tr>
-              <td><strong>Customer:</strong> ${order.shippingAddress.fullName}</td>
-              <td><strong>Phone:</strong> ${order.shippingAddress.phone}</td>
+              <td><strong>Customer:</strong> ${escapeHtml(order.shippingAddress.fullName)}</td>
+              <td><strong>Phone:</strong> ${escapeHtml(order.shippingAddress.phone)}</td>
             </tr>
             <tr>
-              <td colspan="2"><strong>Address:</strong> ${order.shippingAddress.addressLine1}, ${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.zipCode}</td>
+              <td colspan="2"><strong>Address:</strong> ${escapeHtml(`${order.shippingAddress.addressLine1}, ${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.zipCode}, ${order.shippingAddress.country}`)}</td>
             </tr>
           </table>
         </div>
@@ -140,20 +160,20 @@ export function OrderManagement() {
             <tbody>
               ${order.items.map(item => `
                 <tr>
-                  <td>${item.productName}</td>
+                  <td>${escapeHtml(item.productName)}</td>
                   <td>${item.quantity}</td>
-                  <td>$${item.price.toFixed(2)}</td>
-                  <td>$${item.total.toFixed(2)}</td>
+                  <td>€${item.price.toFixed(2)}</td>
+                  <td>€${item.total.toFixed(2)}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
         <div class="totals">
-          <div>Subtotal: $${order.subtotal.toFixed(2)}</div>
-          <div>Shipping: $${order.shipping.toFixed(2)}</div>
-          <div>Tax: $${order.tax.toFixed(2)}</div>
-          <div class="total">Total: $${order.total.toFixed(2)}</div>
+          <div>Subtotal: €${order.subtotal.toFixed(2)}</div>
+          <div>Shipping: €${order.shipping.toFixed(2)}</div>
+          <div>Tax: €${order.tax.toFixed(2)}</div>
+          <div class="total">Total: €${order.total.toFixed(2)}</div>
         </div>
       </body>
       </html>
@@ -176,7 +196,7 @@ export function OrderManagement() {
     const rows = filteredOrders.map(order => [
       order.id,
       order.orderNumber,
-      order.shippingAddress.fullName,
+      csvText(order.shippingAddress.fullName),
       new Date(order.date).toLocaleDateString(),
       order.items.length,
       order.total.toFixed(2),
@@ -309,7 +329,7 @@ export function OrderManagement() {
             Revenue
           </div>
           <div className="text-2xl text-primary" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-            ${stats.totalRevenue.toFixed(2)}
+            €{stats.totalRevenue.toFixed(2)}
           </div>
         </motion.div>
       </div>
@@ -336,6 +356,7 @@ export function OrderManagement() {
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
             <option value="all">All Status</option>
+            <option value="unpaid">Waiting for payment</option>
             <option value="pending">Pending</option>
             <option value="processing">Processing</option>
             <option value="shipped">Shipped</option>
@@ -415,7 +436,7 @@ export function OrderManagement() {
                     {order.items.length} {order.items.length === 1 ? 'item' : 'items'}
                   </td>
                   <td className="px-6 py-4 text-foreground font-medium" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                    ${order.total.toFixed(2)}
+                    €{order.total.toFixed(2)}
                   </td>
                   <td className="px-6 py-4">
                     <span className={`px-3 py-1 rounded-full text-xs ${getStatusColor(order.status)}`}>
@@ -513,17 +534,38 @@ export function OrderManagement() {
                     </h4>
                     <select
                       value={selectedOrder.status}
+                      disabled={selectedOrder.status === 'unpaid' || (selectedOrder.paymentMethod === 'STRIPE' && selectedOrder.paymentStatus !== 'paid')}
                       onChange={(e) => handleStatusUpdate(selectedOrder.id, e.target.value as Order['status'])}
                       className="px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     >
+                      {selectedOrder.status === 'unpaid' && <option value="unpaid">Waiting for payment</option>}
                       <option value="pending">Pending</option>
                       <option value="processing">Processing</option>
                       <option value="shipped">Shipped</option>
                       <option value="delivered">Delivered</option>
                       <option value="cancelled">Cancelled</option>
-                      <option value="refunded">Refunded</option>
+                      {/* A Stripe payment is refunded with the button below, so the money really goes back */}
+                      {(selectedOrder.paymentMethod !== 'STRIPE' || selectedOrder.status === 'refunded') && <option value="refunded">Refunded</option>}
                     </select>
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm text-muted-foreground mb-2" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                      Payment
+                    </h4>
+                    <p className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                      {selectedOrder.paymentMethod ? paymentNames[selectedOrder.paymentMethod] : 'Unknown'} · {selectedOrder.paymentStatus}
+                    </p>
+                    {selectedOrder.paymentMethod === 'STRIPE' && selectedOrder.paymentStatus === 'paid' && (
+                      <button
+                        onClick={() => handleRefund(selectedOrder)}
+                        className="mt-2 px-4 py-2 border border-red-500/50 text-red-600 rounded-lg hover:bg-red-500/10 transition-colors"
+                        style={{ fontFamily: 'Cormorant Garamond, serif' }}
+                      >
+                        Refund €{selectedOrder.total.toFixed(2)}
+                      </button>
+                    )}
                   </div>
 
                   {selectedOrder.trackingNumber && (
@@ -548,10 +590,18 @@ export function OrderManagement() {
                     <p className="text-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                       {selectedOrder.shippingAddress.fullName}
                     </p>
-                    <p className="text-sm text-muted-foreground flex items-center mt-1" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                      <Phone className="w-3 h-3 mr-2" />
-                      {selectedOrder.shippingAddress.phone}
-                    </p>
+                    {selectedOrder.customerEmail && (
+                      <p className="text-sm text-muted-foreground flex items-center mt-1" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                        <Mail className="w-3 h-3 mr-2" />
+                        {selectedOrder.customerEmail}
+                      </p>
+                    )}
+                    {selectedOrder.shippingAddress.phone && (
+                      <p className="text-sm text-muted-foreground flex items-center mt-1" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                        <Phone className="w-3 h-3 mr-2" />
+                        {selectedOrder.shippingAddress.phone}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -596,10 +646,10 @@ export function OrderManagement() {
                       </div>
                       <div className="text-right">
                         <p className="text-foreground font-medium" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                          ${item.total.toFixed(2)}
+                          €{item.total.toFixed(2)}
                         </p>
                         <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                          ${item.price.toFixed(2)} each
+                          €{item.price.toFixed(2)} each
                         </p>
                       </div>
                     </div>
@@ -612,19 +662,19 @@ export function OrderManagement() {
                 <div className="space-y-2 max-w-sm ml-auto">
                   <div className="flex justify-between text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                     <span>Subtotal</span>
-                    <span>${selectedOrder.subtotal.toFixed(2)}</span>
+                    <span>€{selectedOrder.subtotal.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                     <span>Shipping</span>
-                    <span>${selectedOrder.shipping.toFixed(2)}</span>
+                    <span>€{selectedOrder.shipping.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                     <span>Tax</span>
-                    <span>${selectedOrder.tax.toFixed(2)}</span>
+                    <span>€{selectedOrder.tax.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-lg text-foreground pt-2 border-t border-border" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
                     <span>Total</span>
-                    <span>${selectedOrder.total.toFixed(2)}</span>
+                    <span>€{selectedOrder.total.toFixed(2)}</span>
                   </div>
                 </div>
               </div>

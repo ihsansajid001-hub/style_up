@@ -10,7 +10,7 @@ import {
   Phone,
   Calendar,
   Tag,
-  DollarSign,
+  Euro,
   Image as ImageIcon,
   Eye,
   X
@@ -439,10 +439,10 @@ export function PendingApproval() {
                     <div className="space-y-2 mb-4">
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground flex items-center space-x-1">
-                          <DollarSign className="w-4 h-4" />
+                          <Euro className="w-4 h-4" />
                           <span>Price:</span>
                         </span>
-                        <span className="text-foreground font-medium">${product.price}</span>
+                        <span className="text-foreground font-medium">€{product.price}</span>
                       </div>
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground flex items-center space-x-1">
@@ -673,8 +673,8 @@ export function PendingApproval() {
                   <div className="space-y-1">
                     <label className="text-sm text-muted-foreground">Price</label>
                     <div className="flex items-center space-x-2 text-foreground text-lg font-medium">
-                      <DollarSign className="w-5 h-5" />
-                      <span>${selectedProduct.price}</span>
+                      <Euro className="w-5 h-5" />
+                      <span>€{selectedProduct.price}</span>
                     </div>
                   </div>
 

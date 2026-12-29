@@ -211,9 +211,9 @@ export function ShopPage({ initialCategory, onProductSelect, onNavigate }: ShopP
                 <div className="flex flex-wrap gap-2">
                   {[
                     { value: 'all', label: 'All Prices' },
-                    { value: 'under100', label: 'Under $100' },
-                    { value: '100-200', label: '$100 - $200' },
-                    { value: 'over200', label: 'Over $200' },
+                    { value: 'under100', label: 'Under €100' },
+                    { value: '100-200', label: '€100 - €200' },
+                    { value: 'over200', label: 'Over €200' },
                   ].map((range) => (
                     <motion.button
                       key={range.value}

@@ -199,7 +199,7 @@ export function ProductCard({ product, index, onProductSelect, onProductClick, o
           {/* Price and Category */}
           <div className="flex items-center justify-between pt-2">
             <span className={`text-2xl ${isOutOfStock ? 'text-muted-foreground' : 'text-primary'}`}>
-              ${product.price}
+              €{product.price}
             </span>
             <span className="text-xs text-muted-foreground uppercase tracking-wide">
               {product.category}

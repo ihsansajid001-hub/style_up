@@ -10,7 +10,7 @@ import {
   Mail,
   Calendar} from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
-import { getCustomerOrders } from '../lib/order-api-service';
+import { getCustomerOrders, lookupOrder } from '../lib/order-api-service';
 import { serverDate } from '../lib/dates';
 
 interface OrderTrackingPageProps {
@@ -40,6 +40,25 @@ interface TrackingEvent {
   completed: boolean;
 }
 
+const toTracked = (o: any): Order => ({
+  id: String(o.order_id ?? o.order_number),
+  orderNumber: o.order_number,
+  trackingNumber: o.tracking_number || [...new Set(o.items.map((item: any) => item.tracking_number).filter(Boolean))].join(', ') || undefined,
+  date: serverDate(o.created_at),
+  status: o.status.toLowerCase(),
+  total: Number(o.total_amount),
+  address: o.address_line || '',
+  city: o.city || '',
+  state: o.state || '',
+  items: o.items.map((item: any, index: number) => ({
+    id: String(item.order_item_id ?? index),
+    name: item.product_name || 'Deleted product',
+    image: item.image_url || '',
+    quantity: Number(item.quantity),
+    price: Number(item.price),
+  })),
+});
+
 const findOrder = (orders: Order[], text: string) => {
   const search = text.trim().toUpperCase();
   return orders.find(order =>
@@ -52,44 +71,43 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
   const [trackingNumber, setTrackingNumber] = useState(orderId || '');
   const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [email, setEmail] = useState('');
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     getCustomerOrders()
       .then(response => {
-        const loaded: Order[] = response.data.map((o: any) => ({
-          id: String(o.order_id),
-          orderNumber: o.order_number,
-          trackingNumber: o.tracking_number || undefined,
-          date: serverDate(o.created_at),
-          status: o.status.toLowerCase(),
-          total: Number(o.total_amount),
-          address: o.address_line,
-          city: o.city,
-          state: o.state,
-          items: o.items.map((item: any) => ({
-            id: String(item.order_item_id),
-            name: item.product_name || 'Deleted product',
-            image: item.image_url || '',
-            quantity: Number(item.quantity),
-            price: Number(item.price),
-          })),
-        }));
+        const loaded: Order[] = response.data.map(toTracked);
         setOrders(loaded);
-        if (orderId) setTrackedOrder(findOrder(loaded, orderId));
+        if (orderId) {
+          const order = findOrder(loaded, orderId);
+          setTrackedOrder(order);
+          setNotFound(!order);
+        }
       })
       .catch(error => toast.error(error.message || 'Failed to load orders'));
   }, [user?.id, orderId]);
 
-  if (!user) {
-    onNavigate('login');
-    return null;
-  }
-
   // Find order by tracking number or order ID
-  const handleTrackOrder = () => {
-    const order = findOrder(orders, trackingNumber);
+  const handleTrackOrder = async () => {
+    let order = findOrder(orders, trackingNumber);
+    // Without an account the email address shows that the order is yours
+    if (!user) {
+      if (!trackingNumber.trim() || !email.trim()) {
+        toast.error('Please enter your order number and email address');
+        return;
+      }
+      try {
+        order = toTracked(await lookupOrder(trackingNumber, email));
+      } catch (error: any) {
+        setTrackedOrder(null);
+        toast.error(error.message || 'Failed to look up the order');
+        return;
+      }
+    }
     setTrackedOrder(order);
+    setNotFound(!order);
     if (!order) toast.error('No order found with this number');
   };
 
@@ -175,11 +193,11 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
           className="mb-8"
         >
           <button
-            onClick={() => onNavigate('order-history')}
+            onClick={() => onNavigate(user ? 'order-history' : 'home')}
             className="flex items-center space-x-2 text-muted-foreground hover:text-foreground transition-colors mb-4 group"
           >
             <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-            <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Back to Order History</span>
+            <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>{user ? 'Back to Order History' : 'Back to Home'}</span>
           </button>
 
           <h1
@@ -192,7 +210,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
             className="text-muted-foreground"
             style={{ fontFamily: 'Cormorant Garamond, serif' }}
           >
-            Enter your tracking number to see real-time updates
+            {user ? 'Enter your tracking number or order number' : 'Enter your order number and the email address you ordered with'}
           </p>
         </motion.div>
 
@@ -206,13 +224,26 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
           <div className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
-              placeholder="Enter tracking number or order number"
+              placeholder={user ? 'Enter tracking number or order number' : 'Order number, for example ORD-2026-1A2B3C4D'}
+              aria-label="Order number"
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleTrackOrder()}
               className="flex-1 px-4 py-3 border border-border rounded-lg bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
               style={{ fontFamily: 'Cormorant Garamond, serif' }}
             />
+            {!user && (
+              <input
+                type="email"
+                placeholder="Email address"
+                aria-label="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleTrackOrder()}
+                className="flex-1 px-4 py-3 border border-border rounded-lg bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                style={{ fontFamily: 'Cormorant Garamond, serif' }}
+              />
+            )}
             <button
               onClick={handleTrackOrder}
               className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors whitespace-nowrap"
@@ -223,7 +254,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
           </div>
 
           {/* Quick Access to Recent Orders */}
-          <div className="mt-4 pt-4 border-t border-border">
+          {orders.length > 0 && <div className="mt-4 pt-4 border-t border-border">
             <p
               className="text-sm text-muted-foreground mb-2"
               style={{ fontFamily: 'Cormorant Garamond, serif' }}
@@ -245,7 +276,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </motion.div>
 
         {/* Tracking Results */}
@@ -278,7 +309,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                     className="text-3xl text-foreground mb-1"
                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                   >
-                    ${trackedOrder.total.toFixed(2)}
+                    €{trackedOrder.total.toFixed(2)}
                   </p>
                   <span
                     className={`inline-block px-3 py-1 rounded-full text-sm ${
@@ -291,7 +322,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                         : 'bg-gray-100 text-gray-700'
                     }`}
                   >
-                    {trackedOrder.status.charAt(0).toUpperCase() + trackedOrder.status.slice(1)}
+                    {trackedOrder.status === 'unpaid' ? 'Waiting for payment' : trackedOrder.status.charAt(0).toUpperCase() + trackedOrder.status.slice(1)}
                   </span>
                 </div>
               </div>
@@ -335,7 +366,8 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
               </div>
             </motion.div>
 
-            {/* Tracking Timeline */}
+            {/* Tracking Timeline: an unpaid, cancelled or refunded order is not on its way */}
+            {!['unpaid', 'cancelled', 'refunded'].includes(trackedOrder.status) && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -413,6 +445,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                 ))}
               </div>
             </motion.div>
+            )}
 
             {/* Order Items */}
             <motion.div
@@ -449,14 +482,14 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
                         className="text-sm text-muted-foreground"
                         style={{ fontFamily: 'Cormorant Garamond, serif' }}
                       >
-                        Qty: {item.quantity} × ${item.price.toFixed(2)}
+                        Qty: {item.quantity} × €{item.price.toFixed(2)}
                       </p>
                     </div>
                     <p
                       className="text-foreground font-medium"
                       style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                     >
-                      ${(item.price * item.quantity).toFixed(2)}
+                      €{(item.price * item.quantity).toFixed(2)}
                     </p>
                   </div>
                 ))}
@@ -503,7 +536,7 @@ export function OrderTrackingPage({ onNavigate, orderId }: OrderTrackingPageProp
         )}
 
         {/* No Results */}
-        {trackingNumber && !trackedOrder && (
+        {user && notFound && !trackedOrder && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

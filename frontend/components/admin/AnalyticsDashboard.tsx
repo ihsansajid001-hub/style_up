@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   TrendingUp,
   TrendingDown,
-  DollarSign,
+  Euro,
   ShoppingCart,
   Users,
   BarChart3,
@@ -44,7 +44,7 @@ interface Analytics {
 }
 
 const COLORS = ['#8b7355', '#a0826d', '#b69176', '#cca68e', '#e2bba6'];
-const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (value: number) => `€${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function Growth({ metric }: { metric: Metric }) {
   if (metric.growth === null) return null;
@@ -138,7 +138,7 @@ export function AnalyticsDashboard() {
         >
           <div className="flex items-center justify-between mb-4">
             <div className="p-3 bg-primary/10 rounded-lg">
-              <DollarSign className="w-6 h-6 text-primary" />
+              <Euro className="w-6 h-6 text-primary" />
             </div>
             <Growth metric={data.revenue} />
           </div>

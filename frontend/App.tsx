@@ -28,6 +28,7 @@ import { OrderTrackingPage } from './components/OrderTrackingPage';
 import { WishlistPage } from './components/WishlistPage';
 import { ShoppingCartPage } from './components/ShoppingCartPage';
 import { CheckoutPage } from './components/CheckoutPage';
+import { OrderConfirmationPage } from './components/OrderConfirmationPage';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { Toaster } from './components/ui/sonner';
 import { Product } from './lib/mock-data';
@@ -187,10 +188,11 @@ function AppContent() {
               <Route path="/supplier-dashboard" element={isSupplier ? <SupplierDashboard onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
               <Route path="/profile" element={user ? <UserProfilePage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
               <Route path="/order-history" element={user ? <OrderHistoryPage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
-              <Route path="/order-tracking/:orderId?" element={user ? <OrderTrackingWrapper onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
+              <Route path="/order-tracking/:orderId?" element={<OrderTrackingWrapper onNavigate={handleNavigate} />} />
               <Route path="/wishlist" element={<WishlistPage onNavigate={handleNavigate} />} />
               <Route path="/cart" element={<ShoppingCartPage onNavigate={handleNavigate} />} />
-              <Route path="/checkout" element={user ? <CheckoutPage onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
+              <Route path="/checkout" element={<CheckoutPage onNavigate={handleNavigate} />} />
+              <Route path="/order-confirmation" element={<OrderConfirmationPage onNavigate={handleNavigate} />} />
               <Route path="/product-detail" element={
                 selectedProduct ? (
                   <ProductDetailPage 

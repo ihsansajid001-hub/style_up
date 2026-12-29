@@ -78,6 +78,7 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
 
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
+      UNPAID: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
       PENDING: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
       PROCESSING: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
       SHIPPED: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
@@ -264,7 +265,7 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                           className="text-2xl font-bold text-primary"
                           style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                         >
-                          ${parseFloat(order.total_amount).toFixed(2)}
+                          €{parseFloat(order.total_amount).toFixed(2)}
                         </p>
                       </div>
                       {expandedOrder === order.order_id ? (
@@ -354,13 +355,13 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                                     className="font-semibold text-foreground"
                                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                                   >
-                                    ${(parseFloat(item.price) * item.quantity).toFixed(2)}
+                                    €{(parseFloat(item.price) * item.quantity).toFixed(2)}
                                   </p>
                                   <p 
                                     className="text-sm text-muted-foreground"
                                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                                   >
-                                    ${parseFloat(item.price).toFixed(2)} each
+                                    €{parseFloat(item.price).toFixed(2)} each
                                   </p>
                                 </div>
                               </div>
@@ -379,7 +380,7 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                           ].filter(([label, amount]) => label !== 'Discount' || Number(amount) > 0).map(([label, amount]) => (
                             <div key={label} className={`flex justify-between ${label === 'Total' ? 'text-foreground font-semibold' : ''}`}>
                               <span>{label}</span>
-                              <span>{label === 'Discount' && '-'}${Number(amount).toFixed(2)}</span>
+                              <span>{label === 'Discount' && '-'}€{Number(amount).toFixed(2)}</span>
                             </div>
                           ))}
                         </div>
@@ -402,6 +403,7 @@ export function OrderHistoryPage({ onNavigate }: OrderHistoryPageProps) {
                                 className="text-sm text-muted-foreground"
                                 style={{ fontFamily: 'Cormorant Garamond, serif' }}
                               >
+                                {order.status === 'UNPAID' && 'We are waiting for your payment. Without payment the order is cancelled'}
                                 {order.status === 'PENDING' && 'Your order is being prepared'}
                                 {order.status === 'PROCESSING' && 'Your order is being processed by the supplier'}
                                 {order.status === 'SHIPPED' && 'Your order is on its way'}

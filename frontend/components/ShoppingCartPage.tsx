@@ -175,13 +175,13 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                             className="text-xl md:text-2xl text-foreground"
                             style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                           >
-                            ${(item.price * item.quantity).toFixed(2)}
+                            €{(item.price * item.quantity).toFixed(2)}
                           </p>
                           <p 
                             className="text-sm text-muted-foreground"
                             style={{ fontFamily: 'Cormorant Garamond, serif' }}
                           >
-                            ${item.price.toFixed(2)} each
+                            €{item.price.toFixed(2)} each
                           </p>
                         </div>
                       </div>
@@ -223,7 +223,7 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                   <div className="flex justify-between text-muted-foreground">
                     <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Subtotal</span>
                     <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      ${total.toFixed(2)}
+                      €{total.toFixed(2)}
                     </span>
                   </div>
                   
@@ -235,14 +235,14 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                       )}
                     </span>
                     <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      {shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}
+                      {shipping === 0 ? 'Free' : `€${shipping.toFixed(2)}`}
                     </span>
                   </div>
 
                   <div className="flex justify-between text-muted-foreground">
                     <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>Tax (8%)</span>
                     <span style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                      ${tax.toFixed(2)}
+                      €{tax.toFixed(2)}
                     </span>
                   </div>
 
@@ -250,7 +250,7 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                     <div className="p-3 bg-primary/10 rounded-lg text-sm text-primary">
                       <Tag className="w-4 h-4 inline mr-2" />
                       <span style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                        Free shipping on orders over $100
+                        Free shipping on orders over €100
                       </span>
                     </div>
                   )}
@@ -261,7 +261,7 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                       className="text-2xl"
                       style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                     >
-                      ${finalTotal.toFixed(2)}
+                      €{finalTotal.toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -283,7 +283,7 @@ export function ShoppingCartPage({ onNavigate }: ShoppingCartPageProps) {
                   className="text-xs text-muted-foreground text-center"
                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                 >
-                  Demo store, no real payment is taken
+                  Demo store: only test payments, no real money is taken
                 </p>
               </motion.div>
             </div>

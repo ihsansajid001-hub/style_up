@@ -183,7 +183,7 @@ export function HomePage({ onNavigate, onProductSelect }: HomePageProps) {
               {
                 icon: Truck,
                 title: 'Free Shipping',
-                description: 'Free shipping on orders over $100.',
+                description: 'Free shipping on orders over €100.',
               },
               {
                 icon: Info,

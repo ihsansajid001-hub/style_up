@@ -239,7 +239,7 @@ export function SupplierOrderManagement() {
                         className="text-2xl font-bold text-primary"
                         style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                       >
-                        ${order.supplier_total.toFixed(2)}
+                        €{order.supplier_total.toFixed(2)}
                       </p>
                     </div>
                     {expandedOrder === order.order_id ? (
@@ -350,13 +350,13 @@ export function SupplierOrderManagement() {
                                   className="font-semibold text-foreground"
                                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                                 >
-                                  ${(parseFloat(item.price) * item.quantity).toFixed(2)}
+                                  €{(parseFloat(item.price) * item.quantity).toFixed(2)}
                                 </p>
                                 <p 
                                   className="text-sm text-muted-foreground"
                                   style={{ fontFamily: 'Cormorant Garamond, serif' }}
                                 >
-                                  ${parseFloat(item.price).toFixed(2)} each
+                                  €{parseFloat(item.price).toFixed(2)} each
                                 </p>
                               </div>
                             </div>

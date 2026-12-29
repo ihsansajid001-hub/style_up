@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 
 const FAQ = [
   ['Do I need an account to order?', 'Yes. Create a free account, then add an address during checkout.'],
-  ['What does shipping cost?', 'Shipping is $15. It is free for orders over $100. The checkout shows the exact amount before you order.'],
+  ['What does shipping cost?', 'Shipping is €15. It is free for orders over €100. The checkout shows the exact amount before you order.'],
   ['How do I follow my order?', 'Open Order History after signing in. It shows the status of each item and the tracking number once the supplier adds it.'],
   ['Can I return an item?', 'Send us a message with your order number and we will look at it with you.'],
   ['Is my payment real?', 'No. This is a demo store and no money is taken.'],

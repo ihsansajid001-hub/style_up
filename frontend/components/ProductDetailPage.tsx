@@ -349,7 +349,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                   className="text-4xl md:text-5xl text-foreground"
                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                 >
-                  ${product.price.toFixed(2)}
+                  €{product.price.toFixed(2)}
                 </span>
                 {product.originalPrice && product.originalPrice > product.price && (
                   <>
@@ -357,7 +357,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                       className="text-xl text-muted-foreground line-through"
                       style={{ fontFamily: 'Cormorant Garamond, serif' }}
                     >
-                      ${product.originalPrice.toFixed(2)}
+                      €{product.originalPrice.toFixed(2)}
                     </span>
                     <span className="px-2 py-1 bg-red-500/10 text-red-600 text-sm rounded">
                       -{Math.round((1 - product.price / product.originalPrice) * 100)}%
@@ -498,7 +498,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                   >
                     <ShoppingCart className="w-5 h-5" />
-                    <span>Add to Cart - ${(product.price * quantity).toFixed(2)}</span>
+                    <span>Add to Cart - €{(product.price * quantity).toFixed(2)}</span>
                   </motion.button>
 
                   <button
@@ -527,7 +527,7 @@ export function ProductDetailPage({ product, onNavigate, onBack }: ProductDetail
                     className="text-xs text-muted-foreground"
                     style={{ fontFamily: 'Cormorant Garamond, serif' }}
                   >
-                    On orders over $100
+                    On orders over €100
                   </p>
                 </div>
               </div>

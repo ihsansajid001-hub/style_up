@@ -359,7 +359,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
                     className="block text-sm text-foreground"
                     style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                   >
-                    Price ($) *
+                    Price (€) *
                   </label>
                   <input
                     type="number"
@@ -494,7 +494,7 @@ export function AddProductModal({ isOpen, onClose, onSave, existingProduct }: Ad
                     />
                     {formData.price && formData.discountPercentage && (
                       <p className="text-xs text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                        Final price: ${(parseFloat(formData.price) * (1 - parseFloat(formData.discountPercentage) / 100)).toFixed(2)}
+                        Final price: €{(parseFloat(formData.price) * (1 - parseFloat(formData.discountPercentage) / 100)).toFixed(2)}
                       </p>
                     )}
                   </div>

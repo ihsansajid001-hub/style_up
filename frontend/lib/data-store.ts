@@ -103,8 +103,10 @@ export interface Order {
   id: string;
   orderNumber: string;
   date: string;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
-  paymentStatus: 'paid' | 'pending' | 'failed';
+  status: 'unpaid' | 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+  paymentStatus: 'paid' | 'pending' | 'failed' | 'refunded';
+  customerEmail?: string;
+  paymentMethod?: 'STRIPE' | 'CASH_ON_DELIVERY' | 'DEMO';
   items: OrderItem[];
   subtotal: number;
   shipping: number;

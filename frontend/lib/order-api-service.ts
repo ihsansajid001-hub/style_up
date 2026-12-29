@@ -63,11 +63,44 @@ export async function createOrder(orderData: {
     country?: string;
   };
   shipping_method?: string;
+  payment_method: 'STRIPE' | 'CASH_ON_DELIVERY';
+  // Only without an account
+  guest?: { name: string; email: string; phone?: string };
 }) {
   return apiRequest('/orders/create.php', {
     method: 'POST',
     body: JSON.stringify(orderData),
   });
+}
+
+// The ways to pay that work right now
+export async function getPaymentMethods(): Promise<{ stripe: boolean; cash_on_delivery: boolean }> {
+  return (await apiRequest('/payment/methods.php')).data;
+}
+
+export interface PaymentResult {
+  order_number: string;
+  status: string;
+  total_amount: string;
+  payment_status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+  is_guest: boolean;
+}
+
+// Remembers the open payment page, so it can be closed when the customer comes back without paying
+export const OPEN_PAYMENT = 'styleup_open_payment';
+
+// Asks the server, and the server asks Stripe, whether a payment went through
+export async function confirmPayment(sessionId: string): Promise<PaymentResult> {
+  return (await apiRequest('/payment/confirm.php', { method: 'POST', body: JSON.stringify({ session_id: sessionId }) })).data;
+}
+
+export async function cancelPayment(sessionId: string): Promise<PaymentResult> {
+  return (await apiRequest('/payment/cancel.php', { method: 'POST', body: JSON.stringify({ session_id: sessionId }) })).data;
+}
+
+// Finds an order without an account
+export async function lookupOrder(orderNumber: string, email: string) {
+  return (await apiRequest('/orders/lookup.php', { method: 'POST', body: JSON.stringify({ order_number: orderNumber, email }) })).data;
 }
 
 // Get customer orders

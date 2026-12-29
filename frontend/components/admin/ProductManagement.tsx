@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Edit, Trash2, Eye, X, Package, AlertCircle, Image as ImageIcon, ShoppingCart, DollarSign, Users } from 'lucide-react';
+import { Search, Edit, Trash2, Eye, X, Package, AlertCircle, Image as ImageIcon, ShoppingCart, Euro, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { AddProductModal } from '../AddProductModal'; // Used for editing only
 import { getAllProducts, updateProduct, deleteProduct, getProductAnalytics } from '../../lib/admin-api-service';
@@ -336,7 +336,7 @@ export function ProductManagement() {
                     </div>
                   </td>
                   <td className="px-6 py-4 text-muted-foreground">{product.category}</td>
-                  <td className="px-6 py-4 text-foreground font-medium">${product.price.toFixed(2)}</td>
+                  <td className="px-6 py-4 text-foreground font-medium">€{product.price.toFixed(2)}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <span className={`font-medium ${
@@ -581,7 +581,7 @@ export function ProductManagement() {
                           </div>
                           <div>
                             <p className="text-sm text-muted-foreground mb-1">Price</p>
-                            <p className="text-foreground font-medium text-lg">${productAnalytics.product.price.toFixed(2)}</p>
+                            <p className="text-foreground font-medium text-lg">€{productAnalytics.product.price.toFixed(2)}</p>
                           </div>
                           <div>
                             <p className="text-sm text-muted-foreground mb-1">Status</p>
@@ -652,25 +652,25 @@ export function ProductManagement() {
                     {/* Revenue Analytics */}
                     <div className="bg-secondary/30 rounded-lg p-4 border border-border">
                       <div className="flex items-center gap-2 mb-3">
-                        <DollarSign className="w-5 h-5 text-primary" />
+                        <Euro className="w-5 h-5 text-primary" />
                         <h5 className="text-lg font-semibold text-foreground">Revenue Analytics</h5>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
                           <p className="text-sm text-muted-foreground mb-1">Total Revenue</p>
-                          <p className="text-2xl font-semibold text-foreground">${productAnalytics.sales.totalRevenue.toFixed(2)}</p>
+                          <p className="text-2xl font-semibold text-foreground">€{productAnalytics.sales.totalRevenue.toFixed(2)}</p>
                         </div>
                         <div>
                           <p className="text-sm text-muted-foreground mb-1">Completed</p>
-                          <p className="text-2xl font-semibold text-green-600">${productAnalytics.sales.completedRevenue.toFixed(2)}</p>
+                          <p className="text-2xl font-semibold text-green-600">€{productAnalytics.sales.completedRevenue.toFixed(2)}</p>
                         </div>
                         <div>
                           <p className="text-sm text-muted-foreground mb-1">Pending</p>
-                          <p className="text-2xl font-semibold text-orange-600">${productAnalytics.sales.pendingRevenue.toFixed(2)}</p>
+                          <p className="text-2xl font-semibold text-orange-600">€{productAnalytics.sales.pendingRevenue.toFixed(2)}</p>
                         </div>
                         <div>
                           <p className="text-sm text-muted-foreground mb-1">Cancelled</p>
-                          <p className="text-2xl font-semibold text-red-600">${productAnalytics.sales.cancelledRevenue.toFixed(2)}</p>
+                          <p className="text-2xl font-semibold text-red-600">€{productAnalytics.sales.cancelledRevenue.toFixed(2)}</p>
                         </div>
                       </div>
                     </div>
@@ -741,7 +741,7 @@ export function ProductManagement() {
                                     </td>
                                     <td className="px-4 py-3 text-sm text-foreground">{order.quantity}</td>
                                     <td className="px-4 py-3 text-sm text-foreground font-medium">
-                                      ${(order.quantity * order.price).toFixed(2)}
+                                      €{(order.quantity * order.price).toFixed(2)}
                                     </td>
                                     <td className="px-4 py-3">
                                       <span className={`px-2 py-1 rounded-full text-xs font-medium ${

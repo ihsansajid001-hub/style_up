@@ -15,7 +15,7 @@ export function toOrder(o: any): Order {
   // Suppliers only see their own part of an order, without tax and shipping
   const isSupplierPart = o.supplier_total !== undefined;
   const total = Number(isSupplierPart ? o.supplier_total : o.total_amount);
-  const paymentStatuses: Record<string, Order['paymentStatus']> = { COMPLETED: 'paid', FAILED: 'failed' };
+  const paymentStatuses: Record<string, Order['paymentStatus']> = { COMPLETED: 'paid', FAILED: 'failed', REFUNDED: 'refunded' };
 
   return {
     id: String(o.order_id),
@@ -23,6 +23,8 @@ export function toOrder(o: any): Order {
     date: serverDate(o.created_at),
     status: o.status.toLowerCase(),
     paymentStatus: paymentStatuses[o.payment_status] || 'pending',
+    customerEmail: o.email || o.customer_email || undefined,
+    paymentMethod: o.payment_method || undefined,
     items,
     subtotal: isSupplierPart ? total : Number(o.subtotal),
     shipping: isSupplierPart ? 0 : Number(o.shipping_amount),

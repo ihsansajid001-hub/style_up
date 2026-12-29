@@ -110,9 +110,9 @@ export function PaintingsShop({ onProductSelect }: PaintingsShopProps) {
                 style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
               >
                 <option value="all">All Prices</option>
-                <option value="under300">Under $300</option>
-                <option value="300-500">$300 - $500</option>
-                <option value="over500">Over $500</option>
+                <option value="under300">Under €300</option>
+                <option value="300-500">€300 - €500</option>
+                <option value="over500">Over €500</option>
               </select>
             </div>
           </div>

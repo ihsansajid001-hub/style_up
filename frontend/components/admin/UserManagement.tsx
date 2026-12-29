@@ -352,7 +352,7 @@ export function UserManagement() {
 
                 <div>
                   <p className="text-sm text-muted-foreground mb-1">Total Spent</p>
-                  <p className="text-foreground font-medium">${selectedCustomer.totalSpent?.toFixed(2) || '0.00'}</p>
+                  <p className="text-foreground font-medium">€{selectedCustomer.totalSpent?.toFixed(2) || '0.00'}</p>
                 </div>
 
                 {selectedCustomer.address && (

@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { User, Mail, Phone, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, CreditCard, MapPinned } from 'lucide-react';
+import { User, Mail, Phone, LogOut, ShoppingBag, Package, Heart, LayoutDashboard, Settings, MapPinned } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useWishlist } from '../lib/wishlist-context';
 import { getCustomerOrders } from '../lib/order-api-service';
 import { toast } from 'sonner';
-import { SavedPaymentMethodsPage } from './SavedPaymentMethodsPage';
 import { SavedAddressesPage } from './SavedAddressesPage';
 
 interface UserProfilePageProps {
@@ -15,7 +14,7 @@ interface UserProfilePageProps {
 export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
   const { user, updateProfile, signOut, isAuthenticated } = useAuth();
   const { items: wishlistItems } = useWishlist();
-  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'orders' | 'wishlist' | 'payment-methods' | 'addresses'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'orders' | 'wishlist' | 'addresses'>('overview');
   const [isEditing, setIsEditing] = useState(false);
   
   const [profileData, setProfileData] = useState({
@@ -141,19 +140,6 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
           >
             <Heart className="w-5 h-5" />
             <span>My Wishlist</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('payment-methods')}
-            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-all ${
-              activeTab === 'payment-methods' 
-                ? 'bg-primary text-primary-foreground' 
-                : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-            }`}
-            style={{ fontFamily: 'Cormorant Garamond, serif' }}
-          >
-            <CreditCard className="w-5 h-5" />
-            <span>Saved Payment</span>
           </button>
 
           <button
@@ -468,11 +454,6 @@ export function UserProfilePage({ onNavigate }: UserProfilePageProps) {
                 </div>
               </div>
             </div>
-          )}
-
-          {/* Payment Methods Tab */}
-          {activeTab === 'payment-methods' && (
-            <SavedPaymentMethodsPage />
           )}
 
           {/* Addresses Tab */}

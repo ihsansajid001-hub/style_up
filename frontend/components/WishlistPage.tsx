@@ -162,7 +162,7 @@ export function WishlistPage({ onNavigate }: WishlistPageProps) {
                       className="text-xl text-primary"
                       style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                     >
-                      ${item.price}
+                      €{item.price}
                     </span>
                     <button
                       onClick={() => handleAddToCart(item)}

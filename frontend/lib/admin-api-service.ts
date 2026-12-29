@@ -218,6 +218,15 @@ export const updateOrderStatus = async (orderId: string, status: string) => {
   return response.data;
 };
 
+// Pays the order back through Stripe
+export const refundOrder = async (orderId: string, reason: string) => {
+  const response = await apiRequest('/admin/orders/refund.php', {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId, reason }),
+  });
+  return response.data;
+};
+
 export const deleteOrder = async (orderId: string) => {
   const response = await apiRequest(`/admin/orders/delete.php?id=${orderId}`, {
     method: 'DELETE',

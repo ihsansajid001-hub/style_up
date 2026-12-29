@@ -198,7 +198,7 @@ export function ProductDetailModal({ product, onClose, onNavigate }: ProductDeta
                   className={`text-4xl ${isOutOfStock ? 'text-muted-foreground' : 'text-primary'}`}
                   style={{ fontFamily: 'Playfair Display, Georgia, serif' }}
                 >
-                  ${product.price}
+                  €{product.price}
                 </span>
                 <span className={`text-sm ${isOutOfStock ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}>
                   {isOutOfStock ? 'Out of Stock' : `Stock: ${product.stock}`}

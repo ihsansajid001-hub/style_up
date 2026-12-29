@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { 
-  Users, Store, Package, ShoppingCart, DollarSign, TrendingUp, 
+  Users, Store, Package, ShoppingCart, Euro, TrendingUp, 
   LayoutDashboard, BarChart3, Settings, LogOut, Bell, Clock, 
   Activity, Trash2, ChevronRight, Moon, Sun, User, Lock
 } from 'lucide-react';
@@ -615,7 +615,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                       >
                         <div className="flex items-center justify-between mb-4">
                           <div className="p-3 bg-amber-500/10 rounded-lg">
-                            <DollarSign className="w-6 h-6 text-amber-600" />
+                            <Euro className="w-6 h-6 text-amber-600" />
                           </div>
                           <span className={`text-sm flex items-center ${stats.monthlyGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             <TrendingUp className="w-4 h-4 mr-1" />
@@ -623,7 +623,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                           </span>
                         </div>
                         <h3 className="text-2xl text-foreground mb-1" style={{ fontFamily: 'Playfair Display, Georgia, serif' }}>
-                          ${stats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          €{stats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </h3>
                         <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                           Total Revenue
@@ -726,7 +726,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                                 {order.order_number || order.id}
                               </p>
                               <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-                                {order.customer} • ${order.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {order.customer} • €{order.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </p>
                             </div>
                             <span className={`text-xs px-3 py-1 rounded-full ${
