@@ -2,7 +2,7 @@
 
 An online shop for fashion, accessories, furniture, decorations and paintings, with three roles: customer, supplier and admin.
 
-This is a project for learning and demonstration. No real payment is taken.
+This is a project for learning and demonstration. Payments run in Stripe's test mode: no real money is taken.
 
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS
 - **Backend:** plain PHP 8.2+, no framework
@@ -68,6 +68,19 @@ For a real admin account, run `php backend/database/create-admin.php you@example
 ## Update an existing database
 
 `php backend/database/migrate.php` runs the migrations that were not run yet and keeps your data. Make a backup first: Supabase's free plan does not make backups for you. The old MySQL database cannot be updated this way.
+
+## Online payment
+
+Without this step the shop only offers cash on delivery.
+
+1. Create a free account on [Stripe](https://dashboard.stripe.com/register). It starts in test mode and needs no bank account.
+2. In the Stripe dashboard, open **Developers > API keys** and copy the **Secret key**. It starts with `sk_test_`.
+3. Put it behind `STRIPE_SECRET_KEY=` in `backend/.env`.
+4. Under **Settings > Payment methods**, switch on Bancontact, iDEAL and Wero if Stripe offers them.
+
+Pay with the test card `4242 4242 4242 4242`, any future date and any CVC. Live keys are refused.
+
+On your own computer this is all. For a shop that is online, also add a webhook in Stripe for `https://your-site/api/payment/webhook.php` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded` and `refund.failed`. Put its signing secret behind `STRIPE_WEBHOOK_SECRET=`, and run `php backend/database/release-unpaid.php` every 10 minutes.
 
 ## Email
 
