@@ -12,8 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
 
 try {
     // Verify admin token
-    $headers = getallheaders();
-    $token = $headers['Authorization'] ?? '';
+    $token = Auth::getAuthorizationHeader();
     $token = str_replace('Bearer ', '', $token);
     
     $auth = new Auth();

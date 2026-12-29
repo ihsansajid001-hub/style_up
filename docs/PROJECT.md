@@ -122,7 +122,8 @@ PostgreSQL (Supabase) details: yes/no columns are 0 or 1, capital letters matter
 ## Known limits
 
 Not tested yet:
-- The API was tested with PHP 8.3 for Windows on a local PostgreSQL engine (PGlite). Not yet on Supabase itself, Apache or Docker.
+- Tested with PHP 8.3 for Windows on a real Supabase project. Not yet on Apache or Docker.
+- One query to Supabase takes about 0.2 seconds from the computer it was tested on, because the project is in Ireland. Host the backend in the same region as the database.
 - Email was tested with a local test mailbox, not yet with a real email service and its encryption (TLS).
 - The PHPUnit tests were run with a small stand-in for PHPUnit, not with PHPUnit itself.
 

@@ -16,8 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
 }
 
 try {
-    $headers = getallheaders();
-    $token = $headers['Authorization'] ?? '';
+    $token = Auth::getAuthorizationHeader();
     $token = str_replace('Bearer ', '', $token);
     
     $auth = new Auth();

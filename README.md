@@ -16,7 +16,7 @@ You need [Node.js](https://nodejs.org) 20 or newer, and one of the two backends 
 
 ### Backend, option A: Supabase and PHP
 
-The database is online, only PHP runs on your computer. Not tested on a real Supabase project yet.
+The database is online, only PHP runs on your computer.
 
 1. In [Supabase](https://supabase.com), create a project for this shop only.
 2. Install PHP 8.2 or newer for Windows and turn on these extensions in `php.ini`: `pdo_pgsql` and `openssl`.

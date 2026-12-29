@@ -10,8 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 try {
     // Get token from header
-    $headers = getallheaders();
-    $token = $headers['Authorization'] ?? '';
+    $token = Auth::getAuthorizationHeader();
     $token = str_replace('Bearer ', '', $token);
     
     if (empty($token)) {

@@ -10,8 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 try {
     // Get token from header or body
-    $headers = getallheaders();
-    $token = isset($headers['Authorization']) ? str_replace('Bearer ', '', $headers['Authorization']) : null;
+    $token = str_replace('Bearer ', '', Auth::getAuthorizationHeader());
     
     if (!$token) {
         $input = json_decode(file_get_contents('php://input'), true);

@@ -44,4 +44,17 @@ class EndpointLoginTest extends TestCase {
         
         $this->assertSame([], array_values(array_diff($public, self::PUBLIC_ENDPOINTS)));
     }
+    
+    /**
+     * Some servers pass the header on as "authorization". Only the helper in Auth accepts both.
+     */
+    public function testLoginHeaderIsOnlyReadByAuth() {
+        $wrong = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(realpath(__DIR__ . '/../../api'), FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file->getExtension() === 'php' && strpos(file_get_contents($file->getPathname()), 'getallheaders') !== false) {
+                $wrong[] = $file->getFilename();
+            }
+        }
+        $this->assertSame([], $wrong);
+    }
 }

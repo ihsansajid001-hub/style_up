@@ -10,8 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'DELETE' && $_SERVER['REQUEST_METHOD'] !== 'P
 
 try {
     // Verify admin token
-    $headers = getallheaders();
-    $token = $headers['Authorization'] ?? '';
+    $token = Auth::getAuthorizationHeader();
     $token = str_replace('Bearer ', '', $token);
     
     $auth = new Auth();

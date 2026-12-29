@@ -14,8 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 try {
     // Get and verify token
-    $headers = getallheaders();
-    $token = isset($headers['Authorization']) ? str_replace('Bearer ', '', $headers['Authorization']) : null;
+    $token = str_replace('Bearer ', '', Auth::getAuthorizationHeader());
     
     if (!$token) {
         Response::error('Authorization token required', 401);
