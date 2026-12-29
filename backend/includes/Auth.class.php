@@ -287,9 +287,13 @@ class Auth {
      * Generate JWT-like token for users
      */
     public function generateToken($user_id) {
+        $stmt = $this->db->prepare("SELECT token_version FROM users WHERE user_id = :user_id");
+        $stmt->execute(['user_id' => $user_id]);
+        
         $payload = [
             'user_id' => $user_id,
             'type' => 'user',
+            'version' => (int)$stmt->fetchColumn(),
             'issued_at' => time(),
             'expires_at' => time() + (60 * 60 * 24 * 7) // 7 days
         ];
@@ -370,6 +374,11 @@ class Auth {
         $user = $this->getUserById($payload['user_id']);
         
         if (!$user || $user['status'] !== 'ACTIVE') {
+            return false;
+        }
+        
+        // A password reset raises the version, which ends every earlier login
+        if (($payload['version'] ?? 0) !== (int)$user['token_version']) {
             return false;
         }
         

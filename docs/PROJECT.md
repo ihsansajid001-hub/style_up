@@ -42,6 +42,7 @@ docs/             this file, clean-up notes, report/ (texts from the original pr
 | `OrderStatus` | Changes the status per item, keeps order status and stock correct |
 | `ProductInput` | Checks product data from admin and supplier |
 | `ImageUpload` | Checks and stores images |
+| `PasswordReset`, `Mailer` | Reset links, sending email through SMTP |
 | `ActivityLogger` | Writes the activity log |
 | `Env`, `Migrator`, `Response` | Settings, migrations, JSON answers |
 
@@ -55,7 +56,7 @@ docs/             this file, clean-up notes, report/ (texts from the original pr
 | `/product-detail` | One product. Has no id in the address yet, so it is lost on reload | all |
 | `/cart`, `/wishlist` | Cart, wishlist | all |
 | `/about`, `/contact` | About, contact form and FAQ | all |
-| `/login`, `/register` | For customers and suppliers | all |
+| `/login`, `/register`, `/forgot-password`, `/reset-password` | For customers and suppliers | all |
 | `/checkout`, `/profile`, `/order-history`, `/order-tracking` | Ordering and account | customer |
 | `/supplier-dashboard` | Products, orders, analytics | supplier |
 | `/admin`, `/admin-dashboard` | Admin login and dashboard | admin |
@@ -63,6 +64,8 @@ docs/             this file, clean-up notes, report/ (texts from the original pr
 ## How the main things work
 
 **Login.** The backend signs a token (7 days for users, 24 hours for admins). The browser keeps it in localStorage and sends it as `Authorization: Bearer`. Every request also checks that the account still exists and is active, so blocking a user works at once.
+
+**Forgot password.** Customers and suppliers get an email with a link that works once, for 30 minutes, at most 3 emails per hour. The answer never shows whether an account exists. Only a hash of the link is stored. A reset raises `users.token_version`, which ends all earlier logins. Admins use `create-admin.php` instead.
 
 **Prices.** The browser only sends product ids, quantities and an address. The server takes prices from the database. Shipping is $15, free above $100. Tax is 8%. The amounts are stored on the order, and every screen shows those stored amounts. `frontend/lib/pricing.ts` repeats the rule to show a total before ordering: change both together, the tests on both sides use the same figures.
 
@@ -86,7 +89,7 @@ All addresses start with `/api/`. Answers look like `{"success": true, "message"
 
 | Endpoints | Who |
 |---|---|
-| `auth/login`, `auth/register`, `auth/logout`, `admin/login` | all |
+| `auth/login`, `auth/register`, `auth/logout`, `auth/forgot-password`, `auth/reset-password`, `admin/login` | all |
 | `products/get-all`, `get-by-id`, `get-images`, `get-reviews`, `categories/get-all` | all |
 | `contact/create`, `newsletter/subscribe` | all |
 | `auth/me`, `verify-token`, `update-profile`, `update-password` | user |
@@ -107,7 +110,7 @@ Built by the numbered files in `backend/database/migrations/`. The table `schema
 
 | Tables | For |
 |---|---|
-| `users`, `customer`, `supplier`, `admin`, `address` | Accounts |
+| `users`, `customer`, `supplier`, `admin`, `address`, `password_reset` | Accounts |
 | `category`, `products`, `product_images`, `product_review` | Catalogue |
 | `cart`, `cart_item`, `wishlist` | Before ordering |
 | `orders`, `order_item`, `payment`, `payment_method` | Orders. Amounts are on `orders`, status and tracking on `order_item` |
@@ -118,6 +121,7 @@ Built by the numbered files in `backend/database/migrations/`. The table `schema
 
 Not tested yet:
 - The site was only tested with a stand-in for MySQL (SQLite). Not yet on a real MySQL or MariaDB, Apache or Docker.
+- Email was tested with a local test mailbox, not yet with a real email service and its encryption (TLS).
 - The PHPUnit tests were run with a small stand-in for PHPUnit, not with PHPUnit itself.
 
 Orders:
@@ -128,7 +132,7 @@ Orders:
 
 Other:
 - No limit on login attempts.
-- No emails: no password reset, no order confirmation, no newsletter confirmation.
+- The only email is the password reset: no order or newsletter confirmation yet.
 - The admin's edit form does not save several images or colours, the supplier's form does.
 - Restoring a product from the trash puts it live, even when it was never approved.
 

@@ -1,6 +1,6 @@
 import { API_URL } from './config';
 
-// Contact and newsletter forms, these work without an account
+// Forms that work without being logged in
 export async function sendForm(endpoint: string, fields: { [name: string]: string }) {
   const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',

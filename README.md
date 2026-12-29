@@ -22,7 +22,7 @@ Install Docker Desktop, then in the project folder:
 docker compose up
 ```
 
-This starts the database, builds the tables, adds demo data and starts the API on http://localhost:8080. phpMyAdmin is on http://localhost:8081. Changes in `backend/` are live at once, nothing has to be copied.
+This starts the database, builds the tables, adds demo data and starts the API on http://localhost:8080. phpMyAdmin is on http://localhost:8081. Emails from the shop are caught on this computer, read them on http://localhost:8025. Changes in `backend/` are live at once, nothing has to be copied.
 
 ### Backend, option B: XAMPP
 
@@ -61,6 +61,10 @@ For a real admin account, run `php backend/database/create-admin.php you@example
 ## Update an existing database
 
 `php backend/database/migrate.php` runs the migrations that were not run yet and keeps your data. Make a backup first.
+
+## Email
+
+"Forgot password?" sends an email. With Docker this works at once and nothing leaves your computer. For XAMPP or a live site, put the details of your email service in the `MAIL_` lines of `backend/.env`, and the address of the website in `APP_URL`. Without them the page tells people to use the contact form.
 
 ## Tests
 

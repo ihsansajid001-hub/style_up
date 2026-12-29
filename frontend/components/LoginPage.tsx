@@ -29,20 +29,16 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
     
     // Validate fields
     if (!formData.email || !formData.password) {
-      console.log('🔴 Validation failed: Empty fields');
       toast.error('Please fill in all fields');
       return;
     }
     
-    console.log('🔵 Login attempt started:', formData.email);
     setIsLoading(true);
 
     try {
       const result = await signIn(formData.email, formData.password);
-      console.log('🔵 Login result:', result);
       
       if (result.success) {
-        console.log('✅ Login successful');
         toast.success('Welcome back! Login successful.');
         
         // Redirect based on account type
@@ -53,7 +49,6 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
         }
       } else {
         // Show the specific error message from auth
-        console.log('❌ Login failed:', result.error);
         toast.error(result.error || 'Login failed. Please try again.');
       }
     } catch (error) {
@@ -61,7 +56,6 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
       toast.error('An unexpected error occurred. Please try again.');
     } finally {
       setIsLoading(false);
-      console.log('🔵 Login attempt completed');
     }
   };
 
@@ -162,26 +156,10 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
               </div>
             </div>
 
-            {/* Remember Me & Forgot Password */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 rounded border-border text-primary focus:ring-primary focus:ring-offset-0"
-                />
-                <span 
-                  className="text-sm text-muted-foreground"
-                  style={{ fontFamily: 'Cormorant Garamond, serif' }}
-                >
-                  Remember me
-                </span>
-              </label>
+            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => {
-                  toast.info('Send us a message and we will help you get back into your account');
-                  onNavigate('contact');
-                }}
+                onClick={() => onNavigate('forgot-password')}
                 className="text-sm text-primary hover:text-primary/80 transition-colors"
                 style={{ fontFamily: 'Cormorant Garamond, serif' }}
               >

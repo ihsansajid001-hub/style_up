@@ -9,9 +9,11 @@ class EndpointLoginTest extends TestCase {
     const PUBLIC_ENDPOINTS = [
         'index.php',
         'admin/login.php',
+        'auth/forgot-password.php',
         'auth/login.php',
         'auth/logout.php',
         'auth/register.php',
+        'auth/reset-password.php',
         'categories/get-all.php',
         'contact/create.php',
         'newsletter/subscribe.php',

@@ -5,7 +5,7 @@ import path from 'path';
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Only used by the dev server, so it has no VITE_ prefix and never reaches the browser
-  const backendUrl = loadEnv(mode, __dirname, 'BACKEND_').BACKEND_URL || 'http://localhost:8080';
+  const backendUrl = loadEnv(mode, __dirname, 'BACKEND_').BACKEND_URL || 'http://127.0.0.1:8080';
 
   return {
   plugins: [react()],

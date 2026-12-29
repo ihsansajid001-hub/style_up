@@ -1,4 +1,4 @@
-# Local development: database, backend and phpMyAdmin with one command.
+# Local development: database, backend, phpMyAdmin and a test inbox with one command.
 #   docker compose up
 # The ports are only open on this computer. The password is for local use only.
 
@@ -23,6 +23,10 @@ services:
       DB_NAME: style_up_db
       DB_USER: root
       DB_PASS: styleup-local
+      MAIL_HOST: mail
+      MAIL_PORT: 1025
+      MAIL_SECURITY: none
+      MAIL_FROM: shop@styleup.test
     ports:
       - "127.0.0.1:8080:80"
     volumes:
@@ -30,6 +34,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Catches every email the shop sends, nothing goes out. Read them on http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
 
   phpmyadmin:
     image: phpmyadmin:5

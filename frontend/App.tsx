@@ -17,6 +17,7 @@ import { ShopPage } from './components/ShopPage';
 import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
 import { LoginPage } from './components/LoginPage';
+import { ForgotPasswordPage, ResetPasswordPage } from './components/PasswordResetPages';
 import { RegisterPage } from './components/RegisterPage';
 import { AdminLoginPage } from './components/AdminLoginPage';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -142,6 +143,8 @@ function AppContent() {
           <Routes>
             <Route path="/login" element={null} />
             <Route path="/register" element={null} />
+            <Route path="/forgot-password" element={null} />
+            <Route path="/reset-password" element={null} />
             <Route path="/admin" element={null} />
             <Route path="*" element={
               isSupplier ? (
@@ -177,6 +180,8 @@ function AppContent() {
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/login" element={<LoginPage onNavigate={handleNavigate} />} />
               <Route path="/register" element={<RegisterPage onNavigate={handleNavigate} />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage onNavigate={handleNavigate} />} />
+              <Route path="/reset-password" element={<ResetPasswordPage onNavigate={handleNavigate} />} />
               <Route path="/admin" element={<AdminLoginPage onNavigate={handleNavigate} />} />
               <Route path="/admin-dashboard" element={isAdmin ? <AdminDashboard onNavigate={handleNavigate} /> : <Navigate to="/admin" />} />
               <Route path="/supplier-dashboard" element={isSupplier ? <SupplierDashboard onNavigate={handleNavigate} /> : <Navigate to="/login" />} />
@@ -204,6 +209,8 @@ function AppContent() {
           <Routes>
             <Route path="/login" element={null} />
             <Route path="/register" element={null} />
+            <Route path="/forgot-password" element={null} />
+            <Route path="/reset-password" element={null} />
             <Route path="/admin" element={null} />
             <Route path="*" element={
               !isSupplier && <Footer onNavigate={handleNavigate} />
