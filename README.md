@@ -1,326 +1,78 @@
-# 🛍️ StyleUp - E-commerce Platform
+# Style Up
 
-A modern, full-stack e-commerce platform built with React, TypeScript, PHP, and MySQL. Features include multi-vendor support, admin dashboard, real-time notifications, and comprehensive order management.
+An online shop for fashion, accessories, furniture, decorations and paintings, with three roles: customer, supplier and admin.
 
-## ✨ Features
+This is a project for learning and demonstration. No real payment is taken.
 
-### 👥 User Roles
-- **Customers**: Browse products, place orders, track shipments, manage wishlist
-- **Suppliers**: Add products, manage inventory, process orders, view analytics
-- **Admins**: Approve suppliers/products, manage users, view system analytics
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS
+- **Backend:** plain PHP 8.2+, no framework
+- **Database:** MySQL 8 or MariaDB (Docker uses MariaDB 11.4)
 
-### 🛒 Core Features
-- **Product Management**: CRUD operations, image uploads, categories, approval workflow
-- **Order System**: Real-time order tracking, status updates, comments/reasons
-- **Notifications**: Real-time notifications for orders, approvals, status changes
-- **Wishlist**: Save favorite products for later
-- **Reviews & Ratings**: Customer feedback system
-- **Search & Filter**: Advanced product search and filtering
-- **Responsive Design**: Mobile-friendly interface
+How everything works (pages, API, database, known limits): [docs/PROJECT.md](docs/PROJECT.md)
 
-### 🔐 Security
-- JWT authentication
-- Role-based access control
-- Password hashing (bcrypt)
-- CORS protection
-- SQL injection prevention
-- XSS protection
+## Run it
 
-## 🚀 Tech Stack
+You need [Node.js](https://nodejs.org) 20 or newer, and one of the two backends below.
+
+### Backend, option A: Docker (recommended, not tested yet)
+
+Install Docker Desktop, then in the project folder:
+
+```
+docker compose up
+```
+
+This starts the database, builds the tables, adds demo data and starts the API on http://localhost:8080. phpMyAdmin is on http://localhost:8081. Changes in `backend/` are live at once, nothing has to be copied.
+
+### Backend, option B: XAMPP
+
+1. Start Apache and MySQL in XAMPP.
+2. Copy `backend/` to `C:\xampp\htdocs\styleup-api`. Copy it again after every change.
+3. In that folder, copy `.env.example` to `.env` and check the database settings.
+4. Build the tables and add demo data:
+   ```
+   C:\xampp\php\php.exe C:\xampp\htdocs\styleup-api\database\migrate.php --demo
+   ```
+5. In `frontend/.env` (next step), set `BACKEND_URL=http://localhost/styleup-api`.
 
 ### Frontend
-- **React 18** with TypeScript
-- **Vite** for fast development
-- **TailwindCSS** for styling
-- **Framer Motion** for animations
-- **Lucide Icons** for UI icons
-- **Sonner** for toast notifications
 
-### Backend
-- **PHP 8+** with OOP
-- **MySQL 8+** database
-- **JWT** for authentication
-- **RESTful API** architecture
-
-### Development Tools
-- **Git** for version control
-- **XAMPP** for local development
-- **npm** for package management
-
-## 📋 Prerequisites
-
-- Node.js 18+ and npm
-- PHP 8.0+
-- MySQL 8.0+
-- XAMPP (or similar LAMP/WAMP stack)
-- Git
-
-## 🔧 Installation
-
-### 1. Clone Repository
-```bash
-git clone https://github.com/YOUR_USERNAME/styleup.git
-cd styleup
 ```
-
-### 2. Frontend Setup
-```bash
 cd frontend
+copy .env.example .env
 npm install
-cp .env.example .env
-# Edit .env with your settings
 npm run dev
 ```
 
-### 3. Backend Setup
-```bash
-cd backend
-cp .env.example .env
-# Edit .env with your database credentials
-```
+The shop opens on http://localhost:5173.
 
-### 4. Database Setup
-1. Create database: `style_up_db`
-2. Import schema:
-```bash
-mysql -u root -p style_up_db < backend/database/erd-schema.sql
-```
-3. Add the newer columns the API needs (also run this on an existing database; it keeps your data and is safe to repeat):
-```bash
-mysql -u root -p style_up_db < backend/database/upgrade.sql
-```
-4. Import sample data (optional):
-```bash
-mysql -u root -p style_up_db < backend/database/realistic-sample-data.sql
-```
+### Demo accounts
 
-### 5. Configure XAMPP
-1. Copy backend to XAMPP:
-```bash
-cp -r backend C:/xampp/htdocs/styleup/backend
-```
-   Copy it again after every backend change.
-2. Start Apache and MySQL in XAMPP
-3. Access: `http://localhost/styleup/backend`
+Only created by `--demo`, on a database that has no users yet. The password is `demo-password` for all of them.
 
-## 🎯 Quick Start
+| Role | Email | Login page |
+|---|---|---|
+| Admin | admin@demo.test | `/admin` |
+| Customer | customer@demo.test | `/login` |
+| Supplier | fashion@demo.test, home@demo.test | `/login` |
 
-### Run Frontend
-```bash
-cd frontend
-npm run dev
-```
-Access at: `http://localhost:5173`
+For a real admin account, run `php backend/database/create-admin.php you@example.com "Your Name"`. It asks for the password.
 
-### Test Accounts
-```
-Admin:
-Email: admin@styleup.com
-Password: admin123
+## Update an existing database
 
-Supplier:
-Email: supplier@styleup.com
-Password: supplier123
+`php backend/database/migrate.php` runs the migrations that were not run yet and keeps your data. Make a backup first.
 
-Customer:
-Email: customer@styleup.com
-Password: customer123
-```
+## Tests
 
-## 📁 Project Structure
+| What | Where | Command |
+|---|---|---|
+| Frontend tests | `frontend/` | `npm test` |
+| Type check | `frontend/` | `npm run type-check` |
+| Production build | `frontend/` | `npm run build` |
+| Backend tests | `backend/` | `composer install`, then `composer test` |
 
-```
-styleup/
-├── frontend/                 # React frontend
-│   ├── components/          # React components
-│   │   ├── admin/          # Admin dashboard components
-│   │   ├── supplier/       # Supplier dashboard components
-│   │   └── ui/             # Reusable UI components
-│   ├── lib/                # Utilities and services
-│   ├── styles/             # Global styles
-│   └── package.json
-│
-├── backend/                 # PHP backend
-│   ├── api/                # API endpoints
-│   │   ├── admin/         # Admin endpoints
-│   │   ├── auth/          # Authentication
-│   │   ├── orders/        # Order management
-│   │   ├── products/      # Product management
-│   │   └── supplier/      # Supplier endpoints
-│   ├── config/            # Configuration files
-│   ├── database/          # SQL schemas and migrations
-│   ├── includes/          # PHP classes
-│   └── uploads/           # User uploads
-│
-├── guidelines/            # Development guidelines
-├── .gitignore            # Git ignore rules
-├── README.md             # This file
-└── package.json          # Root package file
-```
+The backend tests need PHP, Composer and a running database. They create their own database, `style_up_test`, and never touch the shop's.
 
-## 🔌 API Endpoints
+## Settings and secrets
 
-### Authentication
-- `POST /api/auth/login.php` - User login
-- `POST /api/auth/register.php` - User registration
-- `POST /api/auth/logout.php` - User logout
-- `GET /api/auth/verify-token.php` - Verify JWT token
-
-### Products
-- `GET /api/products/get-all.php` - Get all products
-- `GET /api/products/get-by-id.php` - Get product details
-- `POST /api/supplier/products/create.php` - Create product (supplier)
-- `PUT /api/supplier/products/update.php` - Update product (supplier)
-- `DELETE /api/supplier/products/delete.php` - Delete product (supplier)
-
-### Orders
-- `POST /api/orders/create.php` - Create order
-- `GET /api/orders/get-customer-orders.php` - Get customer orders
-- `GET /api/orders/get-supplier-orders.php` - Get supplier orders
-- `PUT /api/orders/update-status.php` - Update order status
-
-### Admin
-- `GET /api/admin/products/get-pending.php` - Get pending products
-- `POST /api/admin/products/approve.php` - Approve product
-- `POST /api/admin/products/reject.php` - Reject product
-- `GET /api/admin/suppliers/get-all.php` - Get all suppliers
-- `PUT /api/admin/suppliers/update.php` - Update supplier
-
-## 🎨 Features in Detail
-
-### Product Approval Workflow
-1. Supplier creates product → Status: PENDING
-2. Admin reviews in "Pending Approval" tab
-3. Admin approves/rejects with optional reason
-4. Supplier receives notification
-5. Approved products appear in shop
-
-### Order Management
-1. Customer places order
-2. Supplier receives notification
-3. Supplier updates status (Processing → Shipped → Delivered)
-4. Customer receives notifications at each step
-5. Supplier can add comments/tracking info
-
-### Notification System
-- Real-time notifications for:
-  - Product approval/rejection
-  - New orders
-  - Order status updates
-  - System announcements
-- Unread count badge
-- Mark as read functionality
-
-## 🛠️ Development
-
-### Run Development Server
-```bash
-# Frontend
-cd frontend
-npm run dev
-
-# Backend (XAMPP)
-# Start Apache and MySQL in XAMPP Control Panel
-```
-
-### Build for Production
-```bash
-cd frontend
-npm run build
-```
-
-### Database Migrations
-```bash
-# Run migration
-mysql -u root -p style_up_db < backend/database/migration-file.sql
-```
-
-## 📝 Environment Variables
-
-### Frontend (.env)
-```env
-VITE_API_URL=http://localhost/styleup/backend/api
-```
-
-### Backend (.env)
-```env
-DB_HOST=localhost
-DB_NAME=style_up_db
-DB_USER=root
-DB_PASS=
-JWT_SECRET=your-secret-key-here
-```
-
-## 🧪 Testing
-
-### Test Accounts
-Use the provided test accounts to explore different user roles.
-
-### Test Scripts
-```bash
-# Test admin features
-backend/test-admin-features.php
-
-# Test order system
-backend/test-orders-endpoint.php
-
-# Test supplier creation
-backend/test-supplier-creation.php
-```
-
-## 📚 Documentation
-
-- [Backend Setup Guide](BACKEND_SETUP.md)
-- [Admin Features](ADMIN_FEATURES_COMPLETE.md)
-- [Order System](ORDER_SYSTEM_COMPLETE.md)
-- [Notification System](REAL_TIME_NOTIFICATIONS_COMPLETE.md)
-- [Supplier Products Guide](SUPPLIER_PRODUCTS_GUIDE.md)
-- [Push to GitHub Guide](PUSH_TO_GITHUB.md)
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit changes (`git commit -m 'Add AmazingFeature'`)
-4. Push to branch (`git push origin feature/AmazingFeature`)
-5. Open Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 👨‍💻 Authors
-
-- Your Name - Initial work
-
-## 🙏 Acknowledgments
-
-- React team for the amazing framework
-- TailwindCSS for the utility-first CSS
-- Framer Motion for smooth animations
-- All contributors and testers
-
-## 📞 Support
-
-For support, email your-email@example.com or open an issue on GitHub.
-
-## 🗺️ Roadmap
-
-- [ ] Payment gateway integration
-- [ ] Email notifications
-- [ ] Advanced analytics dashboard
-- [ ] Mobile app (React Native)
-- [ ] Multi-language support
-- [ ] Dark mode improvements
-- [ ] Product variants (size, color)
-- [ ] Discount codes and promotions
-- [ ] Customer reviews moderation
-- [ ] Inventory management system
-
-## 📊 Project Status
-
-🟢 **Active Development** - Regular updates and improvements
-
----
-
-Made with ❤️ by Your Name
+Settings live in `backend/.env` and `frontend/.env`. Both are ignored by git: never commit them. Every setting is explained in the `.env.example` next to it. Everything in `frontend/.env` is visible in the browser, so never put a secret there.
