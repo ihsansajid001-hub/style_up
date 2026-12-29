@@ -12,7 +12,7 @@ echo json_encode([
         'admin' => '/api/admin/',
         'categories' => '/api/categories/',
     ],
-    'documentation' => 'See BACKEND_SETUP.md for API documentation',
+    'documentation' => 'See docs/PROJECT.md',
     'timestamp' => time()
 ], JSON_PRETTY_PRINT);
 ?>

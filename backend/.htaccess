@@ -17,11 +17,6 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     
-    # The setup, test and repair scripts in this folder have no login and can reset
-    # passwords or delete tables, so they only run from this computer
-    RewriteCond %{REMOTE_ADDR} !^(127\.|::1$)
-    RewriteRule ^(?!index\.php$)[^/]+\.(php|html)$ - [F,L]
-    
     # Only PHP itself reads these folders
     RewriteRule ^(config|database|includes|tests|vendor)(/|$) - [F,L,NC]
     

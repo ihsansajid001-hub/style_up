@@ -57,15 +57,6 @@ export default defineConfig(({ mode }) => {
           // Split vendor chunks for better caching
           'react-vendor': ['react', 'react-dom'],
           'motion': ['framer-motion'],
-          'ui-components': [
-            '@radix-ui/react-accordion',
-            '@radix-ui/react-alert-dialog',
-            '@radix-ui/react-dialog',
-            '@radix-ui/react-dropdown-menu',
-            '@radix-ui/react-popover',
-            '@radix-ui/react-select',
-            '@radix-ui/react-tabs',
-          ],
           'charts': ['recharts'],
         },
       },

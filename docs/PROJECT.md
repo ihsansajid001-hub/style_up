@@ -1,7 +1,7 @@
 # How Style Up works
 
 Read this first when you come back to the project. Update it when something here changes.
-Setup is in the [README](../README.md). Files that can go are in [CLEANUP.md](CLEANUP.md).
+Setup is in the [README](../README.md). What was cleaned up is in [CLEANUP.md](CLEANUP.md).
 
 ## Roles
 
@@ -29,7 +29,7 @@ frontend/
   components/     pages and parts, admin/ and supplier/ for those dashboards
   lib/            API calls, contexts (login, cart, products, reviews), helpers
   tests/          Vitest tests
-docs/             this file, clean-up list, report/ (texts from the original project report)
+docs/             this file, clean-up notes, report/ (texts from the original project report)
 ```
 
 ### Important backend classes (`backend/includes/`)

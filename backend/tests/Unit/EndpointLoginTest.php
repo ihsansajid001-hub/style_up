@@ -21,13 +21,6 @@ class EndpointLoginTest extends TestCase {
         'products/get-reviews.php'
     ];
     
-    // Old test files, blocked in api/.htaccess and on the clean-up list in docs/CLEANUP.md
-    const BLOCKED = [
-        'admin/categories/options-handler.php',
-        'orders/test-create.php',
-        'test-cors.php'
-    ];
-    
     public function testOnlyListedEndpointsArePublic() {
         $directory = realpath(__DIR__ . '/../../api');
         $public = [];
@@ -47,6 +40,6 @@ class EndpointLoginTest extends TestCase {
             }
         }
         
-        $this->assertSame([], array_values(array_diff($public, self::PUBLIC_ENDPOINTS, self::BLOCKED)));
+        $this->assertSame([], array_values(array_diff($public, self::PUBLIC_ENDPOINTS)));
     }
 }
