@@ -13,7 +13,7 @@ class PasswordReset {
      * unknown or blocked account, or too many requests.
      */
     public static function request($db, $email) {
-        $stmt = $db->prepare("SELECT user_id FROM users WHERE email = :email AND status = 'ACTIVE'");
+        $stmt = $db->prepare("SELECT user_id FROM users WHERE LOWER(email) = LOWER(:email) AND status = 'ACTIVE'");
         $stmt->execute(['email' => $email]);
         $userId = $stmt->fetchColumn();
         
@@ -21,9 +21,9 @@ class PasswordReset {
             return null;
         }
         
-        $db->exec("DELETE FROM password_reset WHERE created_at < DATE_SUB(NOW(), INTERVAL 1 DAY)");
+        $db->exec("DELETE FROM password_reset WHERE created_at < NOW() - INTERVAL '1 day'");
         
-        $stmt = $db->prepare("SELECT COUNT(*) FROM password_reset WHERE user_id = :user_id AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM password_reset WHERE user_id = :user_id AND created_at > NOW() - INTERVAL '1 hour'");
         $stmt->execute(['user_id' => $userId]);
         if ($stmt->fetchColumn() >= self::EMAILS_PER_HOUR) {
             return null;
@@ -50,7 +50,7 @@ class PasswordReset {
         try {
             $stmt = $db->prepare("SELECT r.user_id FROM password_reset r INNER JOIN users u ON r.user_id = u.user_id
                                   WHERE r.token_hash = :token_hash AND r.used_at IS NULL AND u.status = 'ACTIVE'
-                                  AND r.created_at > DATE_SUB(NOW(), INTERVAL " . self::VALID_MINUTES . " MINUTE) FOR UPDATE");
+                                  AND r.created_at > NOW() - INTERVAL '" . self::VALID_MINUTES . " minutes' FOR UPDATE");
             $stmt->execute(['token_hash' => hash('sha256', $token)]);
             $userId = $stmt->fetchColumn();
             $stmt->closeCursor();

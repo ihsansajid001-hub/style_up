@@ -21,7 +21,7 @@ try {
             FROM supplier s
             JOIN users u ON s.user_id = u.user_id
             WHERE s.approval_status = 'PENDING'
-            AND u.created_at < DATE_SUB(NOW(), INTERVAL 3 DAY)";
+            AND u.created_at < NOW() - INTERVAL '3 days'";
     
     $stmt = $db->prepare($sql);
     $stmt->execute();

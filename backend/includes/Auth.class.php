@@ -52,7 +52,7 @@ class Auth {
     public function register($data) {
         try {
             // Check if email exists
-            $stmt = $this->db->prepare("SELECT user_id FROM users WHERE email = :email");
+            $stmt = $this->db->prepare("SELECT user_id FROM users WHERE LOWER(email) = LOWER(:email)");
             $stmt->bindParam(':email', $data['email']);
             $stmt->execute();
             
@@ -187,7 +187,7 @@ class Auth {
                     FROM users u
                     LEFT JOIN customer c ON u.user_id = c.user_id
                     LEFT JOIN supplier s ON u.user_id = s.user_id
-                    WHERE u.email = :email AND u.status = 'ACTIVE'";
+                    WHERE LOWER(u.email) = LOWER(:email) AND u.status = 'ACTIVE'";
             
             $stmt = $this->db->prepare($sql);
             $stmt->bindParam(':email', $email);
@@ -242,7 +242,7 @@ class Auth {
      */
     public function adminLogin($email, $password) {
         try {
-            $sql = "SELECT * FROM admin WHERE email = :email";
+            $sql = "SELECT * FROM admin WHERE LOWER(email) = LOWER(:email)";
             $stmt = $this->db->prepare($sql);
             $stmt->bindParam(':email', $email);
             $stmt->execute();

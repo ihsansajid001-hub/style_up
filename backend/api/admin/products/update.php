@@ -74,7 +74,7 @@ try {
         $params['category_id'] = $data['category_id'];
     } elseif (isset($data['category'])) {
         // Get category ID from name
-        $stmt = $db->prepare("SELECT category_id FROM category WHERE category_name = :category_name");
+        $stmt = $db->prepare("SELECT category_id FROM category WHERE LOWER(category_name) = LOWER(:category_name)");
         $stmt->execute(['category_name' => $data['category']]);
         $category = $stmt->fetch();
         

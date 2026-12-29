@@ -125,7 +125,7 @@ export function UserManagement() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
-            Real-time data from MySQL database
+            Real-time data from the database
           </p>
         </div>
         <button

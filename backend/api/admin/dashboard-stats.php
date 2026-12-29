@@ -25,17 +25,17 @@ try {
     }
     
     // Get total customers (role = 'customer')
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM users WHERE role = 'customer'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM users WHERE role = 'CUSTOMER'");
     $stmt->execute();
     $totalCustomers = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
     // Get total suppliers (role = 'supplier')
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM users WHERE role = 'supplier'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM users WHERE role = 'SUPPLIER'");
     $stmt->execute();
     $totalSuppliers = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
     // Get total products (approved only)
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'approved'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'APPROVED'");
     $stmt->execute();
     $totalProducts = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
@@ -56,8 +56,8 @@ try {
     // Calculate monthly growth (compare current month to last month)
     $stmt = $db->prepare("
         SELECT 
-            COALESCE(SUM(CASE WHEN MONTH(created_at) = MONTH(CURRENT_DATE()) AND YEAR(created_at) = YEAR(CURRENT_DATE()) THEN total_amount ELSE 0 END), 0) as current_month,
-            COALESCE(SUM(CASE WHEN MONTH(created_at) = MONTH(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH)) AND YEAR(created_at) = YEAR(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH)) THEN total_amount ELSE 0 END), 0) as last_month
+            COALESCE(SUM(CASE WHEN created_at >= DATE_TRUNC('month', CURRENT_DATE) THEN total_amount ELSE 0 END), 0) as current_month,
+            COALESCE(SUM(CASE WHEN created_at >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month' AND created_at < DATE_TRUNC('month', CURRENT_DATE) THEN total_amount ELSE 0 END), 0) as last_month
         FROM orders 
         WHERE status NOT IN ('CANCELLED', 'REFUNDED')
     ");
@@ -80,11 +80,11 @@ try {
             user_id as id,
             email as name,
             email,
-            role as accountType,
+            role as \"accountType\",
             status,
-            created_at as joinedAt
+            created_at as \"joinedAt\"
         FROM users 
-        WHERE role = 'customer'
+        WHERE role = 'CUSTOMER'
         ORDER BY created_at DESC 
         LIMIT 5
     ");
@@ -109,7 +109,7 @@ try {
     $recentOrders = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Get pending approvals count
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'pending'");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM products WHERE approval_status = 'PENDING'");
     $stmt->execute();
     $pendingApprovals = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     

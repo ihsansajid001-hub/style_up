@@ -54,7 +54,7 @@ try {
     $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Get unread count
-    $countSql = "SELECT COUNT(*) as unread_count FROM notifications WHERE user_id = :user_id AND is_read = FALSE";
+    $countSql = "SELECT COUNT(*) as unread_count FROM notifications WHERE user_id = :user_id AND is_read = 0";
     $countStmt = $db->prepare($countSql);
     $countStmt->bindParam(':user_id', $user_id);
     $countStmt->execute();

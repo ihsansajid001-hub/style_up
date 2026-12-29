@@ -3,9 +3,6 @@
  * Runs the numbered SQL files in database/migrations once each, in order.
  */
 class Migrator {
-    // The column or index is already there: normal on a database made before migrations existed
-    const ALREADY_EXISTS = [1060, 1061];
-    
     private $db;
     private $directory;
     
@@ -18,6 +15,7 @@ class Migrator {
      * Returns the names of the migrations that were run.
      */
     public function run() {
+        $this->db->exec('CREATE SCHEMA IF NOT EXISTS ' . DB_SCHEMA);
         $this->db->exec("CREATE TABLE IF NOT EXISTS schema_migration (
             name VARCHAR(190) NOT NULL PRIMARY KEY,
             applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -34,23 +32,33 @@ class Migrator {
                 continue;
             }
             
-            // MySQL cannot roll back table changes. A migration that stops halfway is not
-            // recorded, so it runs again from its start after the problem is fixed.
-            foreach (self::statements(file_get_contents($file)) as $sql) {
-                try {
+            // All of a file or nothing: after a mistake nothing is left halfway
+            $this->db->beginTransaction();
+            try {
+                foreach (self::statements(file_get_contents($file)) as $sql) {
                     $this->db->exec($sql);
-                } catch (PDOException $e) {
-                    if (!in_array($e->errorInfo[1] ?? null, self::ALREADY_EXISTS, true)) {
-                        throw new RuntimeException("$name failed: " . $e->getMessage() . "\n$sql", 0, $e);
-                    }
                 }
+                $this->db->prepare("INSERT INTO schema_migration (name) VALUES (?)")->execute([$name]);
+                $this->db->commit();
+            } catch (PDOException $e) {
+                $this->db->rollBack();
+                throw new RuntimeException("$name failed: " . $e->getMessage(), 0, $e);
             }
-            
-            $this->db->prepare("INSERT INTO schema_migration (name) VALUES (?)")->execute([$name]);
             $applied[] = $name;
         }
         
         return $applied;
+    }
+    
+    /**
+     * True when only our own login can open the tables. Supabase's web API uses the roles
+     * anon and authenticated, "public" stands for everyone.
+     */
+    public function isPrivate() {
+        $open = $this->db->query("SELECT COUNT(*) FROM (
+                SELECT 'public' as role UNION SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')
+            ) roles WHERE has_schema_privilege(role, '" . DB_SCHEMA . "', 'USAGE')")->fetchColumn();
+        return DB_SCHEMA !== 'public' && (int)$open === 0;
     }
     
     /**

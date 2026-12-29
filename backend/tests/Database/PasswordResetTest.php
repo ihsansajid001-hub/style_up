@@ -43,7 +43,7 @@ class PasswordResetTest extends DatabaseTestCase {
         $this->assertRefused('');
         $this->assertRefused(str_repeat('a', 64));
         $this->assertRefused($token, 'short');
-        self::$db->prepare('UPDATE password_reset SET created_at = DATE_SUB(NOW(), INTERVAL 31 MINUTE) WHERE token_hash = ?')->execute([hash('sha256', $token)]);
+        self::$db->prepare("UPDATE password_reset SET created_at = NOW() - INTERVAL '31 minutes' WHERE token_hash = ?")->execute([hash('sha256', $token)]);
         $this->assertRefused($token);
     }
     

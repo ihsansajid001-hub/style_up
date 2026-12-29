@@ -52,7 +52,7 @@ try {
     // Add item to cart
     $sql = "INSERT INTO cart_item (cart_id, product_id, quantity) 
             VALUES (:cart_id, :product_id, :quantity)
-            ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)";
+            ON CONFLICT (cart_id, product_id) DO UPDATE SET quantity = cart_item.quantity + EXCLUDED.quantity";
     $stmt = $db->prepare($sql);
     $stmt->execute([
         'cart_id' => $cart_id,

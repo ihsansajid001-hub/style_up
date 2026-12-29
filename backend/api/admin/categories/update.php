@@ -61,7 +61,7 @@ try {
         Response::error('No fields to update', 400);
     }
     
-    $query = "UPDATE category SET " . implode(', ', $updates) . " WHERE category_id = :id";
+    $query = "UPDATE category SET updated_at = NOW(), " . implode(', ', $updates) . " WHERE category_id = :id";
     $stmt = $db->prepare($query);
     $stmt->execute($params);
     

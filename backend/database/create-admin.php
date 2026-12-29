@@ -30,7 +30,7 @@ if (strlen($password) < 10) {
 $db = Database::getInstance()->getConnection();
 $hash = password_hash($password, PASSWORD_DEFAULT);
 
-$stmt = $db->prepare("SELECT admin_id FROM admin WHERE email = ?");
+$stmt = $db->prepare("SELECT admin_id FROM admin WHERE LOWER(email) = LOWER(?)");
 $stmt->execute([$email]);
 $adminId = $stmt->fetchColumn();
 

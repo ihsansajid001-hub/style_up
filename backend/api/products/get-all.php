@@ -23,6 +23,7 @@ try {
                 c.category_name,
                 s.business_name as supplier_name,
                 (SELECT image_url FROM product_images WHERE product_id = p.product_id AND is_primary = 1 LIMIT 1) as main_image,
+                (SELECT JSON_AGG(image_url ORDER BY is_primary DESC, display_order, image_id) FROM product_images WHERE product_id = p.product_id) as images,
                 (SELECT AVG(rating) FROM product_review WHERE product_id = p.product_id) as avg_rating,
                 (SELECT COUNT(*) FROM product_review WHERE product_id = p.product_id) as review_count
             FROM products p
@@ -53,12 +54,12 @@ try {
     }
     
     if ($search) {
-        $sql .= " AND (p.product_name LIKE :search_name OR p.description LIKE :search_desc)";
+        $sql .= " AND (p.product_name ILIKE :search_name OR p.description ILIKE :search_desc)";
         $params[':search_name'] = "%$search%";
         $params[':search_desc'] = "%$search%";
     }
     
-    $sql .= " ORDER BY p.created_at DESC LIMIT :limit OFFSET :offset";
+    $sql .= " ORDER BY p.created_at DESC, p.product_id DESC LIMIT :limit OFFSET :offset";
     
     $stmt = $db->prepare($sql);
     
@@ -71,13 +72,8 @@ try {
     $stmt->execute();
     $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
-    // Get images for each product
     foreach ($products as &$product) {
-        $imgSql = "SELECT image_url FROM product_images WHERE product_id = :product_id ORDER BY is_primary DESC, display_order ASC";
-        $imgStmt = $db->prepare($imgSql);
-        $imgStmt->bindParam(':product_id', $product['product_id']);
-        $imgStmt->execute();
-        $product['images'] = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
+        $product['images'] = json_decode($product['images'] ?? '[]', true);
         $product['avg_rating'] = $product['avg_rating'] ? round(floatval($product['avg_rating']), 2) : 0;
         $product['review_count'] = intval($product['review_count'] ?? 0);
         

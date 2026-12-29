@@ -23,8 +23,8 @@ try {
                 u.user_id,
                 u.email,
                 u.created_at,
-                DATEDIFF(DATE_ADD(u.created_at, INTERVAL 3 DAY), NOW()) as days_remaining,
-                TIMESTAMPDIFF(HOUR, u.created_at, NOW()) as hours_since_registration
+                DATE(u.created_at) + 3 - CURRENT_DATE as days_remaining,
+                FLOOR(EXTRACT(EPOCH FROM NOW() - u.created_at) / 3600) as hours_since_registration
             FROM supplier s
             JOIN users u ON s.user_id = u.user_id
             WHERE s.approval_status = 'PENDING'

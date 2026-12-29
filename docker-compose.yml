@@ -1,16 +1,16 @@
-# Local development: database, backend, phpMyAdmin and a test inbox with one command.
+# A complete local copy of the shop, without Supabase: database, backend and a test inbox.
 #   docker compose up
 # The ports are only open on this computer. The password is for local use only.
 
 services:
   db:
-    image: mariadb:11.4
+    image: postgres:17-alpine
     environment:
-      MARIADB_ROOT_PASSWORD: styleup-local
+      POSTGRES_PASSWORD: styleup-local
     volumes:
-      - db-data:/var/lib/mysql
+      - pg-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -18,11 +18,15 @@ services:
   backend:
     build: ./backend
     command: sh -c "php database/migrate.php --demo && apache2-foreground"
+    # These settings win over backend/.env, so Docker never touches the Supabase database
     environment:
       DB_HOST: db
-      DB_NAME: style_up_db
-      DB_USER: root
+      DB_PORT: 5432
+      DB_NAME: postgres
+      DB_USER: postgres
       DB_PASS: styleup-local
+      DB_SSLMODE: disable
+      DB_SCHEMA: shop
       MAIL_HOST: mail
       MAIL_PORT: 1025
       MAIL_SECURITY: none
@@ -41,14 +45,5 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
-  phpmyadmin:
-    image: phpmyadmin:5
-    environment:
-      PMA_HOST: db
-    ports:
-      - "127.0.0.1:8081:80"
-    depends_on:
-      - db
-
 volumes:
-  db-data:
+  pg-data:

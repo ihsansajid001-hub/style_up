@@ -66,8 +66,14 @@ try {
                 o.refund_reason,
                 o.supplier_notes,
                 o.tracking_number,
-                o.carrier
+                o.carrier,
+                a.address_line,
+                a.city,
+                a.state,
+                a.postal_code,
+                a.country
             FROM orders o
+            LEFT JOIN address a ON o.address_id = a.address_id
             WHERE o.customer_id = :customer_id
             ORDER BY o.created_at DESC";
     
@@ -77,32 +83,9 @@ try {
     
     $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
-    // Parse shipping address and get items for each order
-    foreach ($orders as &$order) {
-        // Get address details if address_id exists
-        if ($order['address_id']) {
-            $addressSql = "SELECT * FROM address WHERE address_id = :address_id";
-            $addressStmt = $db->prepare($addressSql);
-            $addressStmt->bindParam(':address_id', $order['address_id']);
-            $addressStmt->execute();
-            $address = $addressStmt->fetch(PDO::FETCH_ASSOC);
-            
-            if ($address) {
-                $order['address_line'] = $address['address_line'] ?? '';
-                $order['city'] = $address['city'] ?? '';
-                $order['state'] = $address['state'] ?? '';
-                $order['postal_code'] = $address['postal_code'] ?? '';
-                $order['country'] = $address['country'] ?? '';
-            }
-        } else {
-            $order['address_line'] = '';
-            $order['city'] = '';
-            $order['state'] = '';
-            $order['postal_code'] = '';
-            $order['country'] = '';
-        }
-        
-        $itemsSql = "SELECT 
+    // The items of all orders in one go
+    $itemsStmt = $db->prepare("SELECT 
+                        oi.order_id,
                         oi.order_item_id,
                         oi.quantity,
                         oi.price,
@@ -113,18 +96,22 @@ try {
                         oi.carrier,
                         p.description,
                         s.business_name as supplier_name,
-                        pi.image_url
+                        (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.product_id
+                         ORDER BY pi.is_primary DESC, pi.image_id LIMIT 1) as image_url
                      FROM order_item oi
+                     INNER JOIN orders o ON oi.order_id = o.order_id
                      LEFT JOIN products p ON oi.product_id = p.product_id
                      LEFT JOIN supplier s ON p.supplier_id = s.supplier_id
-                     LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
-                     WHERE oi.order_id = :order_id";
-        
-        $itemsStmt = $db->prepare($itemsSql);
-        $itemsStmt->bindParam(':order_id', $order['order_id']);
-        $itemsStmt->execute();
-        
-        $order['items'] = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
+                     WHERE o.customer_id = :customer_id
+                     ORDER BY oi.order_item_id");
+    $itemsStmt->execute(['customer_id' => $customer_id]);
+    $items = [];
+    foreach ($itemsStmt->fetchAll(PDO::FETCH_ASSOC) as $item) {
+        $items[$item['order_id']][] = $item;
+    }
+    
+    foreach ($orders as &$order) {
+        $order['items'] = $items[$order['order_id']] ?? [];
         
         // Every supplier adds their own tracking number, so one order can have several
         $numbers = array_unique(array_filter(array_column($order['items'], 'tracking_number')));

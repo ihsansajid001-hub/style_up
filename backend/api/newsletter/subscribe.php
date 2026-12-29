@@ -17,7 +17,7 @@ try {
     
     // The answer is the same for a known address, so nobody can look up who is subscribed
     Database::getInstance()->getConnection()
-        ->prepare("INSERT IGNORE INTO newsletter_subscriber (email) VALUES (:email)")
+        ->prepare("INSERT INTO newsletter_subscriber (email) VALUES (:email) ON CONFLICT DO NOTHING")
         ->execute(['email' => $email]);
     
     Response::success([], 'Subscribed');

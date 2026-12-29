@@ -106,7 +106,9 @@ All addresses start with `/api/`. Answers look like `{"success": true, "message"
 
 ## Database
 
-Built by the numbered files in `backend/database/migrations/`. The table `schema_migration` remembers which ones ran. To change the database, add a new numbered file and never edit an old one.
+Built by the numbered files in `backend/database/migrations/`. The table `schema_migration` remembers which ones ran. All tables are in the schema `shop`, which only the backend can open. To change the database, add a new numbered file and never edit an old one.
+
+PostgreSQL (Supabase) details: yes/no columns are 0 or 1, capital letters matter in comparisons (emails are compared with `LOWER`), and one failed query cancels the whole transaction.
 
 | Tables | For |
 |---|---|
@@ -120,7 +122,7 @@ Built by the numbered files in `backend/database/migrations/`. The table `schema
 ## Known limits
 
 Not tested yet:
-- The site was only tested with a stand-in for MySQL (SQLite). Not yet on a real MySQL or MariaDB, Apache or Docker.
+- The API was tested on a real PostgreSQL engine that runs inside the tests (PGlite), through a small stand-in for PHP's PostgreSQL driver. Not yet on Supabase itself, Apache or Docker.
 - Email was tested with a local test mailbox, not yet with a real email service and its encryption (TLS).
 - The PHPUnit tests were run with a small stand-in for PHPUnit, not with PHPUnit itself.
 

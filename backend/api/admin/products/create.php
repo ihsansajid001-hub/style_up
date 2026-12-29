@@ -32,7 +32,7 @@ try {
     $db = Database::getInstance()->getConnection();
     
     // Get category ID
-    $stmt = $db->prepare("SELECT category_id FROM category WHERE category_name = :category_name");
+    $stmt = $db->prepare("SELECT category_id FROM category WHERE LOWER(category_name) = LOWER(:category_name)");
     $stmt->execute(['category_name' => $data['category']]);
     $category = $stmt->fetch();
     

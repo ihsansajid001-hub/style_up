@@ -47,17 +47,13 @@ try {
     $stmt->execute(['supplier_id' => $input['supplier_id']]);
     
     // Create notification for supplier
-    try {
-        $message = "Congratulations! Your supplier account has been approved. You can now start adding products.";
-        $stmt = $db->prepare("INSERT INTO notifications (notification_type, message, user_id, is_read, created_at) 
-                             VALUES ('SUPPLIER_APPROVED', :message, :user_id, 0, NOW())");
-        $stmt->execute([
-            'message' => $message,
-            'user_id' => $supplier['user_id']
-        ]);
-    } catch (Exception $e) {
-        error_log("Failed to create approval notification: " . $e->getMessage());
-    }
+    $message = "Congratulations! Your supplier account has been approved. You can now start adding products.";
+    $stmt = $db->prepare("INSERT INTO notifications (notification_type, message, user_id, is_read, created_at) 
+                         VALUES ('SUPPLIER_APPROVED', :message, :user_id, 0, NOW())");
+    $stmt->execute([
+        'message' => $message,
+        'user_id' => $supplier['user_id']
+    ]);
     
     $db->commit();
     

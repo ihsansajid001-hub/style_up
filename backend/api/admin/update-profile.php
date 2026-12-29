@@ -27,7 +27,7 @@ try {
     $db = Database::getInstance()->getConnection();
     $params = ['email' => $email, 'admin_id' => $adminData['admin_id']];
     
-    $stmt = $db->prepare("SELECT admin_id FROM admin WHERE email = :email AND admin_id <> :admin_id");
+    $stmt = $db->prepare("SELECT admin_id FROM admin WHERE LOWER(email) = LOWER(:email) AND admin_id <> :admin_id");
     $stmt->execute($params);
     
     if ($stmt->fetch()) {

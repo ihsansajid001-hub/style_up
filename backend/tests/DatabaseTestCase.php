@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tests on a real database. The first test creates style_up_test with the migrations,
+ * Tests on a real database. The first test builds the schema shop_test with the migrations,
  * so this also proves that an empty database can be built.
  * Every test makes its own accounts and products.
  */
@@ -13,16 +13,12 @@ abstract class DatabaseTestCase extends TestCase {
         if (self::$db) {
             return;
         }
-        if (getenv('DB_NAME') !== 'style_up_test') {
-            throw new RuntimeException('The tests only run on the database style_up_test');
+        if (DB_SCHEMA !== 'shop_test') {
+            throw new RuntimeException('The tests only run in the schema shop_test');
         }
         
-        $server = new PDO('mysql:host=' . DB_HOST . ';port=' . DB_PORT, DB_USER, DB_PASS);
-        $server->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $server->exec('DROP DATABASE IF EXISTS style_up_test');
-        $server->exec('CREATE DATABASE style_up_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-        
         self::$db = Database::getInstance()->getConnection();
+        self::$db->exec('DROP SCHEMA IF EXISTS shop_test CASCADE');
         (new Migrator(self::$db, __DIR__ . '/../database/migrations'))->run();
     }
     

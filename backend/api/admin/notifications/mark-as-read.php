@@ -30,12 +30,12 @@ try {
     
     if (isset($input['notification_id'])) {
         // Mark single notification as read
-        $sql = "UPDATE notifications SET is_read = TRUE WHERE notification_id = :notification_id";
+        $sql = "UPDATE notifications SET is_read = 1 WHERE notification_id = :notification_id";
         $stmt = $db->prepare($sql);
         $stmt->execute(['notification_id' => $input['notification_id']]);
     } else {
         // Mark all admin notifications as read
-        $sql = "UPDATE notifications SET is_read = TRUE 
+        $sql = "UPDATE notifications SET is_read = 1 
                 WHERE notification_type IN (
                     'NEW_USER_REGISTRATION',
                     'NEW_SUPPLIER_SIGNUP',

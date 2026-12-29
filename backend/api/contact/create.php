@@ -23,8 +23,8 @@ try {
     $db = Database::getInstance()->getConnection();
     
     // Keeps one sender, or a script, from flooding the admin
-    $stmt = $db->prepare("SELECT COUNT(*) as total, SUM(CASE WHEN email = :email THEN 1 ELSE 0 END) as own
-                          FROM contact_message WHERE created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)");
+    $stmt = $db->prepare("SELECT COUNT(*) as total, SUM(CASE WHEN LOWER(email) = LOWER(:email) THEN 1 ELSE 0 END) as own
+                          FROM contact_message WHERE created_at > NOW() - INTERVAL '1 hour'");
     $stmt->execute(['email' => $email]);
     $recent = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($recent['own'] >= 5 || $recent['total'] >= 100) {

@@ -9,8 +9,8 @@
         </testsuite>
     </testsuites>
     <php>
-        <!-- The tests never touch the shop's own database -->
-        <env name="DB_NAME" value="style_up_test" force="true"/>
+        <!-- The tests never touch the shop's own tables, they build their own next to them -->
+        <env name="DB_SCHEMA" value="shop_test" force="true"/>
         <env name="JWT_SECRET" value="only-for-the-automated-tests-0123456789" force="true"/>
     </php>
 </phpunit>

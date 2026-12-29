@@ -60,10 +60,8 @@ try {
     // Update user status if provided
     if (isset($data['status'])) {
         $stmt = $db->prepare("
-            UPDATE users u
-            INNER JOIN supplier s ON u.user_id = s.user_id
-            SET u.status = :status
-            WHERE s.supplier_id = :supplier_id
+            UPDATE users SET status = :status
+            WHERE user_id = (SELECT user_id FROM supplier WHERE supplier_id = :supplier_id)
         ");
         $stmt->execute([
             'status' => strtoupper($data['status']),

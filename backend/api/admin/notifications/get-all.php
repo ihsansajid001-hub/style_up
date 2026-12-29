@@ -75,7 +75,7 @@ try {
     // Get unread count
     $countSql = "SELECT COUNT(*) as unread_count 
                  FROM notifications 
-                 WHERE is_read = FALSE 
+                 WHERE is_read = 0 
                  AND (notification_type IN (
                      'NEW_USER_REGISTRATION',
                      'NEW_SUPPLIER_SIGNUP',

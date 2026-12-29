@@ -16,16 +16,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-// Check if PDO MySQL extension is loaded
-if (!extension_loaded('pdo_mysql')) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Server configuration error: PDO MySQL extension not loaded'
-    ]);
-    exit();
-}
-
 require_once '../../config/database.php';
 require_once '../../includes/Auth.class.php';
 
@@ -84,7 +74,7 @@ try {
 
     // If this is set as default, unset other defaults
     if (isset($data['is_default']) && $data['is_default']) {
-        $stmt = $conn->prepare("UPDATE payment_method SET is_default = FALSE WHERE customer_id = :customer_id");
+        $stmt = $conn->prepare("UPDATE payment_method SET is_default = 0 WHERE customer_id = :customer_id");
         $stmt->execute(['customer_id' => $customer_id]);
     }
 
@@ -109,7 +99,7 @@ try {
         'card_holder_name' => $data['card_holder_name'],
         'card_last_four' => $data['card_last_four'] ?? null,
         'expiry_date' => $data['expiry_date'] ?? null,
-        'is_default' => $data['is_default'] ?? false,
+        'is_default' => empty($data['is_default']) ? 0 : 1,
         'customer_id' => $customer_id
     ]);
 

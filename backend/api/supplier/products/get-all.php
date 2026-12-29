@@ -59,7 +59,8 @@ try {
             p.color,
             p.size,
             c.category_name as category,
-            pi.image_url as image
+            pi.image_url as image,
+            (SELECT JSON_AGG(image_url ORDER BY is_primary DESC, display_order, image_id) FROM product_images WHERE product_id = p.product_id) as images
         FROM products p
         LEFT JOIN category c ON p.category_id = c.category_id
         LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
@@ -73,11 +74,8 @@ try {
     $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Convert numeric strings to actual numbers
-    $imageStmt = $db->prepare("SELECT image_url FROM product_images WHERE product_id = :product_id ORDER BY is_primary DESC, display_order");
-    
     foreach ($products as &$product) {
-        $imageStmt->execute(['product_id' => $product['id']]);
-        $product['images'] = $imageStmt->fetchAll(PDO::FETCH_COLUMN);
+        $product['images'] = json_decode($product['images'] ?? '[]', true);
         $product['id'] = (int)$product['id'];
         $product['price'] = (float)$product['price'];
         $product['original_price'] = $product['original_price'] ? (float)$product['original_price'] : null;

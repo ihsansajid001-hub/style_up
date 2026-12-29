@@ -23,7 +23,7 @@ try {
     $db = Database::getInstance()->getConnection();
     
     // The database decides what today is, because it also wrote the order dates
-    $today = new DateTimeImmutable($db->query("SELECT CURRENT_DATE()")->fetchColumn());
+    $today = new DateTimeImmutable($db->query("SELECT CURRENT_DATE")->fetchColumn());
     $from = $today->modify('-' . ($days - 1) . ' days');
     $previousFrom = $from->modify("-$days days");
     
@@ -82,7 +82,7 @@ try {
     $stmt->execute(['from_date' => $from->format('Y-m-d')]);
     $returning = (int)$stmt->fetchColumn();
     
-    $lifetime = $db->query("SELECT COALESCE(SUM(total_amount), 0) / COUNT(DISTINCT customer_id) FROM orders
+    $lifetime = $db->query("SELECT COALESCE(SUM(total_amount), 0) / NULLIF(COUNT(DISTINCT customer_id), 0) FROM orders
                             WHERE status NOT IN ('CANCELLED', 'REFUNDED')")->fetchColumn();
     
     $items = "FROM order_item oi

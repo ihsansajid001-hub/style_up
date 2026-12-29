@@ -52,7 +52,7 @@ try {
     
     // If deleted address was default, set another as default
     if ($address['is_default']) {
-        $stmt = $db->prepare("UPDATE address SET is_default = 1 WHERE user_id = :user_id LIMIT 1");
+        $stmt = $db->prepare("UPDATE address SET is_default = 1 WHERE address_id = (SELECT MAX(address_id) FROM address WHERE user_id = :user_id)");
         $stmt->execute(['user_id' => $userData['user_id']]);
     }
     

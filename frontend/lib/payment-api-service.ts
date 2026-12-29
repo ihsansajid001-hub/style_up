@@ -72,7 +72,7 @@ export async function getAllPaymentMethods(): Promise<PaymentMethod[]> {
     if (!contentType || !contentType.includes('application/json')) {
       const text = await response.text();
       console.error('Non-JSON response:', text.substring(0, 200));
-      throw new Error('Server configuration error. Please check PHP MySQL extensions are enabled.');
+      throw new Error('Server configuration error. Please try again later.');
     }
 
     const data = await response.json();

@@ -33,7 +33,7 @@ try {
     
     try {
         // Check if email already exists
-        $stmt = $db->prepare("SELECT user_id FROM users WHERE email = :email");
+        $stmt = $db->prepare("SELECT user_id FROM users WHERE LOWER(email) = LOWER(:email)");
         $stmt->execute(['email' => $data['email']]);
         if ($stmt->fetch()) {
             throw new InvalidArgumentException('Email already registered');

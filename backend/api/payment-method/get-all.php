@@ -16,16 +16,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-// Check if PDO MySQL extension is loaded
-if (!extension_loaded('pdo_mysql')) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Server configuration error: PDO MySQL extension not loaded. Please enable it in php.ini'
-    ]);
-    exit();
-}
-
 require_once '../../config/database.php';
 require_once '../../includes/Auth.class.php';
 

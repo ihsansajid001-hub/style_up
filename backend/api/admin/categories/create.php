@@ -34,7 +34,7 @@ try {
     $db = Database::getInstance()->getConnection();
     
     // Check if exists
-    $stmt = $db->prepare("SELECT category_id FROM category WHERE category_name = :name");
+    $stmt = $db->prepare("SELECT category_id FROM category WHERE LOWER(category_name) = LOWER(:name)");
     $stmt->execute(['name' => $data['name']]);
     
     if ($stmt->fetch()) {

@@ -66,9 +66,7 @@ try {
         $stmt = $db->prepare("
             UPDATE product_images 
             SET is_primary = 1 
-            WHERE product_id = :product_id 
-            ORDER BY display_order 
-            LIMIT 1
+            WHERE image_id = (SELECT image_id FROM product_images WHERE product_id = :product_id ORDER BY display_order, image_id LIMIT 1)
         ");
         $stmt->execute(['product_id' => $image['product_id']]);
     }

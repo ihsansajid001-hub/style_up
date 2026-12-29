@@ -16,16 +16,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-// Check if PDO MySQL extension is loaded
-if (!extension_loaded('pdo_mysql')) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Server configuration error: PDO MySQL extension not loaded'
-    ]);
-    exit();
-}
-
 require_once '../../config/database.php';
 require_once '../../includes/Auth.class.php';
 
@@ -103,11 +93,11 @@ try {
     $conn->beginTransaction();
 
     // Unset all defaults for this customer
-    $stmt = $conn->prepare("UPDATE payment_method SET is_default = FALSE WHERE customer_id = :customer_id");
+    $stmt = $conn->prepare("UPDATE payment_method SET is_default = 0 WHERE customer_id = :customer_id");
     $stmt->execute(['customer_id' => $customer_id]);
 
     // Set the new default
-    $stmt = $conn->prepare("UPDATE payment_method SET is_default = TRUE WHERE payment_method_id = :id");
+    $stmt = $conn->prepare("UPDATE payment_method SET is_default = 1 WHERE payment_method_id = :id");
     $stmt->execute(['id' => $payment_method_id]);
 
     $conn->commit();
