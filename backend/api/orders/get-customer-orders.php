@@ -66,13 +66,15 @@ try {
                 o.supplier_notes,
                 o.tracking_number,
                 o.carrier,
-                a.address_line,
-                a.city,
-                a.state,
-                a.postal_code,
-                a.country
+                o.address_line,
+                o.city,
+                o.state,
+                o.postal_code,
+                o.country,
+                p.payment_status,
+                p.method as payment_method
             FROM orders o
-            LEFT JOIN address a ON o.address_id = a.address_id
+            LEFT JOIN payment p ON p.payment_id = (SELECT MAX(payment_id) FROM payment WHERE order_id = o.order_id)
             WHERE o.customer_id = :customer_id
             ORDER BY o.created_at DESC";
     

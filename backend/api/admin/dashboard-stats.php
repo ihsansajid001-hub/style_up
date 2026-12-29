@@ -40,7 +40,7 @@ try {
     $totalProducts = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
     // Get total orders
-    $stmt = $db->prepare("SELECT COUNT(*) as total FROM orders");
+    $stmt = $db->prepare("SELECT COUNT(*) as total FROM orders WHERE status <> 'UNPAID'");
     $stmt->execute();
     $totalOrders = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
     
@@ -48,7 +48,7 @@ try {
     $stmt = $db->prepare("
         SELECT COALESCE(SUM(total_amount), 0) as revenue 
         FROM orders 
-        WHERE status NOT IN ('CANCELLED', 'REFUNDED')
+        WHERE status NOT IN ('UNPAID', 'CANCELLED', 'REFUNDED')
     ");
     $stmt->execute();
     $totalRevenue = (float)$stmt->fetch(PDO::FETCH_ASSOC)['revenue'];
@@ -59,7 +59,7 @@ try {
             COALESCE(SUM(CASE WHEN created_at >= DATE_TRUNC('month', CURRENT_DATE) THEN total_amount ELSE 0 END), 0) as current_month,
             COALESCE(SUM(CASE WHEN created_at >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month' AND created_at < DATE_TRUNC('month', CURRENT_DATE) THEN total_amount ELSE 0 END), 0) as last_month
         FROM orders 
-        WHERE status NOT IN ('CANCELLED', 'REFUNDED')
+        WHERE status NOT IN ('UNPAID', 'CANCELLED', 'REFUNDED')
     ");
     $stmt->execute();
     $monthlyData = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -96,12 +96,12 @@ try {
         SELECT 
             o.order_id as id,
             o.order_number,
-            c.full_name as customer,
+            o.contact_name as customer,
             o.total_amount as amount,
             o.status,
             o.created_at as date
         FROM orders o
-        LEFT JOIN customer c ON o.customer_id = c.customer_id
+        WHERE o.status <> 'UNPAID'
         ORDER BY o.created_at DESC 
         LIMIT 5
     ");

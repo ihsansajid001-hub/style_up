@@ -22,8 +22,8 @@ try {
     // Suppliers only see their own items, and no totals of the whole order
     $stmt = $db->prepare("
         SELECT o.order_id, o.order_number, o.order_date, o.shipping_method, o.created_at, o.currency,
-               c.full_name as customer_name, c.email as customer_email, c.phone as customer_phone,
-               a.address_line, a.city, a.state, a.postal_code, a.country,
+               o.contact_name as customer_name, o.contact_email as customer_email, o.contact_phone as customer_phone,
+               o.address_line, o.city, o.state, o.postal_code, o.country,
                oi.order_item_id, oi.product_id, oi.quantity, oi.price, oi.status as item_status,
                oi.tracking_number, oi.carrier, COALESCE(oi.product_name, p.product_name) as product_name, p.description,
                (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.product_id
@@ -31,9 +31,7 @@ try {
         FROM order_item oi
         INNER JOIN products p ON oi.product_id = p.product_id
         INNER JOIN orders o ON oi.order_id = o.order_id
-        INNER JOIN customer c ON o.customer_id = c.customer_id
-        LEFT JOIN address a ON o.address_id = a.address_id
-        WHERE p.supplier_id = :supplier_id
+        WHERE p.supplier_id = :supplier_id AND o.status <> 'UNPAID'
         ORDER BY o.created_at DESC, o.order_id DESC, oi.order_item_id
     ");
     $stmt->execute(['supplier_id' => $userData['supplier_id']]);

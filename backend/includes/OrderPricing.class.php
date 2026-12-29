@@ -4,7 +4,7 @@
  * frontend/lib/pricing.ts shows the same figures before the order is placed.
  */
 class OrderPricing {
-    const CURRENCY = 'USD';
+    const CURRENCY = 'EUR';
     const FREE_SHIPPING_ABOVE = 100;
     const SHIPPING = 15;
     const TAX_RATE = 0.08;

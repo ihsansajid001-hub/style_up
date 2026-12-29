@@ -17,6 +17,11 @@ class EndpointLoginTest extends TestCase {
         'categories/get-all.php',
         'contact/create.php',
         'newsletter/subscribe.php',
+        'orders/lookup.php',        // needs the order number and the email address
+        'payment/cancel.php',       // needs Stripe's secret session id
+        'payment/confirm.php',      // needs Stripe's secret session id
+        'payment/methods.php',
+        'payment/webhook.php',      // needs Stripe's signature
         'products/get-all.php',
         'products/get-by-id.php',
         'products/get-images.php',

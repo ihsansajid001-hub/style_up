@@ -5,7 +5,7 @@ class OrderPricingTest extends TestCase {
     public function testShippingIsAddedUpToOneHundred() {
         $amounts = OrderPricing::calculate([['price' => 50, 'quantity' => 2]]);
         
-        $this->assertEquals(['subtotal' => 100, 'discount' => 0, 'shipping' => 15, 'tax' => 8, 'total' => 123, 'currency' => 'USD'], $amounts);
+        $this->assertEquals(['subtotal' => 100, 'discount' => 0, 'shipping' => 15, 'tax' => 8, 'total' => 123, 'currency' => 'EUR'], $amounts);
     }
     
     public function testShippingIsFreeAboveOneHundred() {

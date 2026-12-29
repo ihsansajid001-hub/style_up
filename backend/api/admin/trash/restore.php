@@ -68,7 +68,9 @@ try {
         }
     } elseif ($trashItem['order_id']) {
         // Restore order
-        OrderStatus::change($db, $trashItem['order_id'], 'PENDING');
+        if (!OrderStatus::isFinal($db, $trashItem['order_id'])) {
+            OrderStatus::change($db, $trashItem['order_id'], 'PENDING');
+        }
         
         // Get customer info and send notification
         $customerSql = "SELECT c.user_id, o.order_number 

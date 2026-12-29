@@ -30,7 +30,7 @@ try {
     $stmt = $db->prepare("
         SELECT DATE(created_at) as day, COUNT(*) as orders, COUNT(DISTINCT customer_id) as customers, SUM(total_amount) as revenue
         FROM orders
-        WHERE created_at >= :from_date AND status NOT IN ('CANCELLED', 'REFUNDED')
+        WHERE created_at >= :from_date AND status NOT IN ('UNPAID', 'CANCELLED', 'REFUNDED')
         GROUP BY DATE(created_at)
     ");
     $stmt->execute(['from_date' => $previousFrom->format('Y-m-d')]);
@@ -75,21 +75,21 @@ try {
     // Ordered in this period and had at least one earlier order as well
     $stmt = $db->prepare("
         SELECT COUNT(DISTINCT o.customer_id) FROM orders o
-        WHERE o.created_at >= :from_date AND o.status NOT IN ('CANCELLED', 'REFUNDED')
+        WHERE o.created_at >= :from_date AND o.status NOT IN ('UNPAID', 'CANCELLED', 'REFUNDED')
           AND EXISTS (SELECT 1 FROM orders e WHERE e.customer_id = o.customer_id AND e.order_id < o.order_id
-                      AND e.status NOT IN ('CANCELLED', 'REFUNDED'))
+                      AND e.status NOT IN ('UNPAID', 'CANCELLED', 'REFUNDED'))
     ");
     $stmt->execute(['from_date' => $from->format('Y-m-d')]);
     $returning = (int)$stmt->fetchColumn();
     
     $lifetime = $db->query("SELECT COALESCE(SUM(total_amount), 0) / NULLIF(COUNT(DISTINCT customer_id), 0) FROM orders
-                            WHERE status NOT IN ('CANCELLED', 'REFUNDED')")->fetchColumn();
+                            WHERE customer_id IS NOT NULL AND status NOT IN ('UNPAID', 'CANCELLED', 'REFUNDED')")->fetchColumn();
     
     $items = "FROM order_item oi
               INNER JOIN orders o ON oi.order_id = o.order_id
               INNER JOIN products p ON oi.product_id = p.product_id
               LEFT JOIN category c ON p.category_id = c.category_id
-              WHERE o.created_at >= :from_date AND oi.status NOT IN ('CANCELLED', 'REFUNDED')";
+              WHERE o.created_at >= :from_date AND o.status <> 'UNPAID' AND oi.status NOT IN ('CANCELLED', 'REFUNDED')";
     
     $stmt = $db->prepare("SELECT c.category_name as name, SUM(oi.quantity * oi.price) as revenue $items
                           GROUP BY c.category_id, c.category_name ORDER BY revenue DESC");

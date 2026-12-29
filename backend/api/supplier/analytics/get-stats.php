@@ -34,7 +34,8 @@ try {
             COALESCE(SUM(CASE WHEN oi.status NOT IN ('CANCELLED', 'REFUNDED') THEN oi.price * oi.quantity ELSE 0 END), 0) as total_revenue
         FROM order_item oi
         INNER JOIN products p ON oi.product_id = p.product_id
-        WHERE p.supplier_id = :supplier_id
+        INNER JOIN orders o ON oi.order_id = o.order_id
+        WHERE p.supplier_id = :supplier_id AND o.status <> 'UNPAID'
     ");
     $stmt->execute(['supplier_id' => $supplierId]);
     $orders = $stmt->fetch(PDO::FETCH_ASSOC);

@@ -1,7 +1,7 @@
 <?php
 class OrderTest extends DatabaseTestCase {
     private function order($customer, $items, $extra = []) {
-        return OrderService::place(self::$db, $customer['user_id'], ['items' => $items, 'address_id' => $customer['address_id']] + $extra);
+        return OrderService::place(self::$db, $customer['user_id'], ['items' => $items, 'address_id' => $customer['address_id'], 'payment_method' => 'CASH_ON_DELIVERY'] + $extra);
     }
     
     private function stock($productId) {
@@ -21,7 +21,7 @@ class OrderTest extends DatabaseTestCase {
         $this->assertEquals(123, $order['total']);
         $stmt = self::$db->prepare('SELECT subtotal, shipping_amount, tax_amount, total_amount, currency FROM orders WHERE order_id = ?');
         $stmt->execute([$order['order_id']]);
-        $this->assertEquals(['subtotal' => 100, 'shipping_amount' => 15, 'tax_amount' => 8, 'total_amount' => 123, 'currency' => 'USD'], $stmt->fetch(PDO::FETCH_ASSOC));
+        $this->assertEquals(['subtotal' => 100, 'shipping_amount' => 15, 'tax_amount' => 8, 'total_amount' => 123, 'currency' => 'EUR'], $stmt->fetch(PDO::FETCH_ASSOC));
         $this->assertEquals(100, $this->value('SELECT price FROM order_item WHERE order_id = ?', [$order['order_id']]));
         $this->assertSame(4, $this->stock($product));
     }

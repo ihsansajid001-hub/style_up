@@ -39,7 +39,9 @@ try {
         ]);
         
         // Mark order as cancelled (soft delete)
-        OrderStatus::change($db, $orderId, 'CANCELLED');
+        if (!OrderStatus::isFinal($db, $orderId)) {
+            OrderStatus::change($db, $orderId, 'CANCELLED');
+        }
         
         $db->commit();
         Response::success(['id' => $orderId], 'Order moved to trash successfully');

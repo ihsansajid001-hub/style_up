@@ -51,6 +51,13 @@ try {
         $deleteStmt = $db->prepare($deleteSql);
         $deleteStmt->execute(['item_id' => $trashItem['product_id']]);
     } elseif ($trashItem['order_id']) {
+        // Without the payment nobody could refund the customer any more
+        $paid = $db->prepare("SELECT COUNT(*) FROM payment WHERE order_id = :item_id AND method = 'STRIPE' AND payment_status = 'COMPLETED'");
+        $paid->execute(['item_id' => $trashItem['order_id']]);
+        if ($paid->fetchColumn()) {
+            throw new InvalidArgumentException('This order was paid. Refund it before deleting it for good');
+        }
+        
         // Delete the payment and items first, the database refuses to delete the order otherwise
         $deletePayment = $db->prepare("DELETE FROM payment WHERE order_id = :item_id");
         $deletePayment->execute(['item_id' => $trashItem['order_id']]);
@@ -93,6 +100,9 @@ try {
         'trash_id' => $trash_id
     ], 'Item permanently deleted');
     
+} catch (InvalidArgumentException $e) {
+    $db->rollBack();
+    Response::error($e->getMessage(), 400);
 } catch (Exception $e) {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();

@@ -22,13 +22,10 @@ try {
     
     $db = Database::getInstance()->getConnection();
     
-    $sql = "SELECT o.*, c.full_name, c.email, c.phone,
-                   a.address_line, a.city, a.state, a.postal_code, a.country,
-                   (SELECT p.payment_status FROM payment p WHERE p.order_id = o.order_id
-                    ORDER BY p.payment_id DESC LIMIT 1) AS payment_status
+    $sql = "SELECT o.*, o.contact_name AS full_name, o.contact_email AS email, o.contact_phone AS phone,
+                   p.payment_status, p.method AS payment_method
             FROM orders o
-            LEFT JOIN customer c ON o.customer_id = c.customer_id
-            LEFT JOIN address a ON o.address_id = a.address_id
+            LEFT JOIN payment p ON p.payment_id = (SELECT MAX(payment_id) FROM payment WHERE order_id = o.order_id)
             ORDER BY o.created_at DESC";
     
     $stmt = $db->prepare($sql);

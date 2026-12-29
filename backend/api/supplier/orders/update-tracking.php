@@ -29,10 +29,10 @@ try {
     $stmt = $db->prepare("
         SELECT o.order_number, c.user_id as customer_user_id
         FROM orders o
-        INNER JOIN customer c ON o.customer_id = c.customer_id
+        LEFT JOIN customer c ON o.customer_id = c.customer_id
         INNER JOIN order_item oi ON oi.order_id = o.order_id
         INNER JOIN products p ON oi.product_id = p.product_id
-        WHERE o.order_id = :order_id AND p.supplier_id = :supplier_id
+        WHERE o.order_id = :order_id AND p.supplier_id = :supplier_id AND o.status <> 'UNPAID'
         LIMIT 1
     ");
     $stmt->execute(['order_id' => $data['orderId'], 'supplier_id' => $supplierId]);
@@ -55,15 +55,18 @@ try {
         'supplier_id' => $supplierId
     ]);
     
-    $stmt = $db->prepare("
-        INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at)
-        VALUES (:user_id, 'TRACKING_UPDATE', 'Tracking Number Added', :message, :order_id, 0, NOW())
-    ");
-    $stmt->execute([
-        'user_id' => $order['customer_user_id'],
-        'message' => "Tracking number {$data['trackingNumber']} has been added to your order #{$order['order_number']}",
-        'order_id' => $data['orderId']
-    ]);
+    // Guests have no account to notify
+    if ($order['customer_user_id']) {
+        $stmt = $db->prepare("
+            INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at)
+            VALUES (:user_id, 'TRACKING_UPDATE', 'Tracking Number Added', :message, :order_id, 0, NOW())
+        ");
+        $stmt->execute([
+            'user_id' => $order['customer_user_id'],
+            'message' => "Tracking number {$data['trackingNumber']} has been added to your order #{$order['order_number']}",
+            'order_id' => $data['orderId']
+        ]);
+    }
     
     $db->commit();
     

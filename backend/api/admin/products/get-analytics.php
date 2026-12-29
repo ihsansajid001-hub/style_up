@@ -37,10 +37,11 @@ try {
     }
     
     $stmt = $db->prepare("
-        SELECT status, COUNT(DISTINCT order_id) as orders, SUM(quantity) as quantity, SUM(quantity * price) as revenue
-        FROM order_item
-        WHERE product_id = :product_id
-        GROUP BY status
+        SELECT oi.status, COUNT(DISTINCT oi.order_id) as orders, SUM(oi.quantity) as quantity, SUM(oi.quantity * oi.price) as revenue
+        FROM order_item oi
+        INNER JOIN orders o ON oi.order_id = o.order_id
+        WHERE oi.product_id = :product_id AND o.status <> 'UNPAID'
+        GROUP BY oi.status
     ");
     $stmt->execute(['product_id' => $productId]);
     
@@ -56,11 +57,10 @@ try {
     $closed = $revenue['cancelled'] + $revenue['refunded'];
     
     $stmt = $db->prepare("
-        SELECT o.order_id, o.order_date, oi.status, o.total_amount, oi.quantity, oi.price, c.full_name, c.email
+        SELECT o.order_id, o.order_date, oi.status, o.total_amount, oi.quantity, oi.price, o.contact_name as full_name, o.contact_email as email
         FROM order_item oi
         INNER JOIN orders o ON oi.order_id = o.order_id
-        INNER JOIN customer c ON o.customer_id = c.customer_id
-        WHERE oi.product_id = :product_id
+        WHERE oi.product_id = :product_id AND o.status <> 'UNPAID'
         ORDER BY o.order_date DESC
         LIMIT 10
     ");

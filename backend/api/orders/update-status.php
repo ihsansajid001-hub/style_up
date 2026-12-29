@@ -59,7 +59,7 @@ try {
     }
     
     $stmt = $db->prepare("SELECT o.order_number, c.user_id FROM orders o
-                          INNER JOIN customer c ON o.customer_id = c.customer_id
+                          LEFT JOIN customer c ON o.customer_id = c.customer_id
                           WHERE o.order_id = :order_id");
     $stmt->execute(['order_id' => $orderId]);
     $order = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -77,9 +77,12 @@ try {
         $message .= (in_array($status, OrderStatus::CLOSED, true) ? '. Reason: ' : '. Note: ') . $comment;
     }
     
-    $stmt = $db->prepare("INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at)
-                          VALUES (:user_id, 'ORDER_STATUS_UPDATE', 'Order Status Update', :message, :order_id, 0, NOW())");
-    $stmt->execute(['user_id' => $order['user_id'], 'message' => $message, 'order_id' => $orderId]);
+    // Guests have no account to notify
+    if ($order['user_id']) {
+        $stmt = $db->prepare("INSERT INTO notifications (user_id, notification_type, title, message, order_id, is_read, created_at)
+                              VALUES (:user_id, 'ORDER_STATUS_UPDATE', 'Order Status Update', :message, :order_id, 0, NOW())");
+        $stmt->execute(['user_id' => $order['user_id'], 'message' => $message, 'order_id' => $orderId]);
+    }
     
     $db->commit();
     
