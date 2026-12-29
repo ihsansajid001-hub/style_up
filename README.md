@@ -25,10 +25,8 @@ The database is online, only PHP runs on your computer.
    ```
    php backend/database/migrate.php --demo
    ```
-5. Start the API on http://127.0.0.1:8080:
-   ```
-   php -S 127.0.0.1:8080 -t backend backend/local-server.php
-   ```
+
+Then do the frontend steps below. `npm start` starts the API and the website together.
 
 The tables are in a schema called `shop`, not in `public`. Do not add `shop` to the exposed schemas in Supabase: its web API would then offer customer data to the internet. `migrate.php` checks who can open the tables and warns you.
 
@@ -48,8 +46,10 @@ This starts a local database with demo data and the API on http://127.0.0.1:8080
 cd frontend
 copy .env.example .env
 npm install
-npm run dev
+npm start
 ```
+
+With Docker, use `npm run dev` instead of `npm start`: Docker already runs the API.
 
 The shop opens on http://localhost:5173.
 

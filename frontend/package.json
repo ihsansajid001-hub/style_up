@@ -17,6 +17,7 @@
     "online-store"
   ],
   "scripts": {
+    "start": "node start.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
